@@ -503,6 +503,18 @@ npx vite
 
 The Vite development server proxies `/api` to `localhost:8080`.
 
+### Local SearXNG (Web Search)
+
+Optional Compose profile for self-hosted search (no Brave/Tavily key):
+
+```bash
+docker compose --profile searxng up -d searxng
+```
+
+In `.env` set `ALLOW_SSRF_PRIVATE_RANGES=true` so the app can call
+`http://searxng:8080`. Add a **Web search** connection in Admin (SearXNG address
+`http://searxng:8080`). Details: [deploy/searxng/README.md](deploy/searxng/README.md).
+
 ## Tests and quality gates
 
 ```bash

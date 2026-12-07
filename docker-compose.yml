@@ -121,6 +121,29 @@ services:
       retries: 20
       start_period: 10s
 
+  # Optional local metasearch for Admin → Web search (SearXNG provider).
+  # Start with: docker compose --profile searxng up -d searxng
+  # Register http://searxng:8080 in Admin; set ALLOW_SSRF_PRIVATE_RANGES=true in .env.
+  searxng:
+    logging: *default-logging
+    image: searxng/searxng:latest
+    profiles: ["searxng"]
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: http://127.0.0.1:${SEARXNG_PORT:-8888}/
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-8888}:8080"
+    volumes:
+      - ./deploy/searxng:/etc/searxng:rw
+    networks:
+      - alpha_router_app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 40s
+
   # Primary object storage (SeaweedFS weed mini). S3 API :8333, Admin UI :23646.
   # Pin version via deploy/seaweedfs/VERSION (currently 4.40).
   seaweedfs:

@@ -2686,9 +2686,10 @@ export const docSections: DocSection[] = [
               <td>SearXNG</td>
               <td>The server&apos;s address, no key</td>
               <td>
-                A self-hosted metasearch server with its JSON format enabled. One on a private address is refused by
-                the server&apos;s SSRF guard unless <code>ALLOW_SSRF_PRIVATE_RANGES=true</code> is set — do that only
-                for a server you trust.
+                A self-hosted metasearch server with its JSON format enabled. With the optional Compose profile,
+                register <code>http://searxng:8080</code> as the address (from the <code>alpha-router</code> container).
+                One on a private address is refused by the server&apos;s SSRF guard unless{" "}
+                <code>ALLOW_SSRF_PRIVATE_RANGES=true</code> is set — do that only for a server you trust.
               </td>
             </tr>
             <tr>

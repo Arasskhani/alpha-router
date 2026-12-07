@@ -1,0 +1,13 @@
+# SearXNG settings for the optional Compose profile (docker compose --profile searxng).
+# JSON format is required for Alpharouter Web Search (see web_search_providers.search_searxng).
+use_default_settings: true
+
+server:
+  # Replace in production: openssl rand -hex 32
+  secret_key: "change-me-set-SEARXNG_SECRET-in-env-or-edit-this-file"
+  limiter: false
+
+search:
+  formats:
+    - html
+    - json

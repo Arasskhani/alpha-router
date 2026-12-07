@@ -12,7 +12,22 @@ from pathlib import Path
 
 import pytest
 
-RUNNER_PATH = Path(__file__).parents[2] / "sandbox" / "runner.py"
+
+def _resolve_runner_path() -> Path:
+    here = Path(__file__).resolve()
+    for base in (here.parents[1].parent, *here.parents):
+        candidate = base / "sandbox" / "runner.py"
+        if candidate.is_file():
+            return candidate
+    return here.parents[2] / "sandbox" / "runner.py"
+
+
+RUNNER_PATH = _resolve_runner_path()
+if not RUNNER_PATH.is_file():
+    pytest.skip(
+        f"sandbox runner not found at {RUNNER_PATH} (mount the full repo, not backend/ alone)",
+        allow_module_level=True,
+    )
 
 
 def _load_runner():

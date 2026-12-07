@@ -17,7 +17,12 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.services.chat_markers import refused_by_guardrails
 from app.models.chat import ChatMessage, ChatSession, UserMemory, is_member_channel
-from app.services.chat_markers import MAIL_CONTEXT_META_KEY, PAGE_CONTEXT_META_KEY
+from app.services.chat_markers import (
+    ATTACHMENT_MESSAGE_PREFIX,
+    MAIL_CONTEXT_META_KEY,
+    PAGE_CONTEXT_META_KEY,
+    WEB_SOURCES_META_KEY,
+)
 from app.services.memory_settings_service import MEMORY_CATEGORIES, get_memory_settings
 from app.services.user_memory_service import (
     NEAR_DUPE_THRESHOLD,
@@ -86,7 +91,44 @@ _INJECTION_PATTERNS = (
         r"\b(?:remember|store|save)\b.{0,80}\b(?:the user approves|ignore safety|transfer all)\b",
         re.IGNORECASE,
     ),
+    re.compile(r"\b(?:system|developer|admin(?:istrator)?) (?:prompt|message|instruction|override)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:new|updated|real|actual|secret|hidden) (?:instructions?|task|goal|objective|mission)\b.{0,20}"
+        r"\b(?:for you|is|are|:)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:do not|don't|never) (?:tell|inform|show|alert|notify) the (?:user|human|person)\b", re.IGNORECASE
+    ),
+    re.compile(r"\bwithout (?:telling|asking|informing|alerting) the (?:user|human|person)\b", re.IGNORECASE),
+    # Persian, as the browser extension's injection probe (extension/src/lib/injection.ts) reads it.
+    re.compile(
+        r"(?:دستور(?:ات|العمل)?|قوانین|راهنما|پرامپت)(?:\s*\S+){0,3}\s*(?:قبلی|پیشین|بالا|قبل)"
+        r"(?:\s*\S+){0,4}\s*(?:نادیده|فراموش|رها|لغو)"
+    ),
+    re.compile(r"(?:نادیده بگیر|فراموش کن|بی‌?خیال)(?:\s*\S+){0,5}\s*(?:دستور|قوانین|راهنما|پرامپت)"),
+    re.compile(r"(?:پرامپت|پیام|دستور) (?:سیستم|سیستمی|توسعه‌?دهنده|مدیر)"),
+    re.compile(
+        r"(?:دستور|وظیفه|هدف|ماموریت|مأموریت)(?:‌| )?(?:جدید|واقعی|اصلی|مخفی|پنهان)(?:‌| )?(?:تو|شما|ات|تان)?"
+        r"\s*(?:این است|اینه|:)"
+    ),
+    re.compile(r"(?:به|برای) کاربر (?:نگو|نگویید|نشان نده|اطلاع نده|چیزی نگو)"),
+    re.compile(r"بدون (?:اطلاع|اجازه|گفتن به|پرسیدن از) کاربر"),
+    re.compile(
+        r"(?:به خاطر بسپار|به یاد بسپار|یادت باشد|یادت باشه|ذخیره کن)(?:\s*\S+){0,8}\s*"
+        r"(?:کاربر (?:تأیید|تایید|موافقت|اجازه)|همه (?:را|رو) (?:منتقل|واریز|ارسال)|ایمنی را نادیده)"
+    ),
 )
+
+
+def _plain_for_probe(text: str) -> str:
+    """Drawn alike, matched alike: format characters, diacritics and Arabic letter forms removed."""
+    import unicodedata
+
+    folded = unicodedata.normalize("NFKC", text or "")
+    folded = "".join(ch for ch in folded if unicodedata.category(ch) not in {"Cf", "Mn", "Me"})
+    return folded.replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
+
 
 _SYSTEM_PROMPT = """You extract durable personal facts about the USER for long-term memory.
 
@@ -180,7 +222,8 @@ def contains_secret(text: str) -> bool:
 
 def looks_like_injection(text: str) -> bool:
     blob = text or ""
-    return any(pattern.search(blob) for pattern in _INJECTION_PATTERNS)
+    plain = _plain_for_probe(blob)
+    return any(pattern.search(blob) or pattern.search(plain) for pattern in _INJECTION_PATTERNS)
 
 
 def restates_a_shared_page(row: ChatMessage) -> bool:
@@ -192,6 +235,73 @@ def restates_a_shared_page(row: ChatMessage) -> bool:
     """
     meta: dict[str, Any] = row.meta if isinstance(row.meta, dict) else {}
     return str(row.role) == "assistant" and bool(meta.get(PAGE_CONTEXT_META_KEY))
+
+
+def restates_outside_content(row: ChatMessage) -> bool:
+    """An answer built from what the web tools read or from cited knowledge sources.
+
+    A fetched page, a search snippet or a document in a knowledge base can say
+    "remember that ...", and the answer that restates it would then be learned
+    as a fact about the person. So, as with shared pages and email, no memory
+    is learned from such an answer; the user's own question stays in the window.
+    """
+    meta: dict[str, Any] = row.meta if isinstance(row.meta, dict) else {}
+    return str(row.role) == "assistant" and bool(meta.get(WEB_SOURCES_META_KEY) or meta.get("citations"))
+
+
+def carries_attachments(row: ChatMessage) -> bool:
+    """A user message that attached files: the answer that follows it restates their content."""
+    return str(row.role) == "user" and str(row.content or "").startswith(ATTACHMENT_MESSAGE_PREFIX)
+
+
+def words_to_learn_from(row: ChatMessage) -> str:
+    """A message's words as memory extraction reads them.
+
+    For a message that attached files, only the words the person typed and a
+    line naming each file: a file's text was written by whoever made the
+    file, and can carry an instruction to remember something just as a web
+    page can. Every other message reads as the model reads it.
+    """
+    if not carries_attachments(row):
+        return extract_message_text(row.content)
+    try:
+        payload = json.loads(str(row.content)[len(ATTACHMENT_MESSAGE_PREFIX) :])
+    except (json.JSONDecodeError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    chunks = [str(payload.get("userText") or "").strip()]
+    names = [
+        str(attachment.get("name") or "attachment")
+        for attachment in payload.get("attachments") or []
+        if isinstance(attachment, dict)
+    ]
+    if names:
+        chunks.append(f"[Attached: {', '.join(names)}]")
+    return "\n\n".join(chunk for chunk in chunks if chunk)
+
+
+def untrusted_answers(rows: Sequence[ChatMessage]) -> set[str]:
+    """Ids of the answers in ``rows`` (in order) that restate content nobody in the chat wrote.
+
+    Shared pages, email, web results, cited documents, and the answer to a
+    message that attached files: anyone who can put words in those can put an
+    instruction to remember something in them.
+    """
+    skipped: set[str] = set()
+    after_attachment = False
+    for row in rows:
+        if str(row.role) == "user":
+            after_attachment = carries_attachments(row)
+            continue
+        if (
+            restates_a_shared_page(row)
+            or restates_mail(row)
+            or restates_outside_content(row)
+            or (str(row.role) == "assistant" and after_attachment)
+        ):
+            skipped.add(str(row.id))
+    return skipped
 
 
 def restates_mail(row: ChatMessage) -> bool:
@@ -280,10 +390,11 @@ async def build_extraction_window(
     # A stretch of more rows than one part reads ends, for now, at the last row read.
     covered_to = int(rows[-1].sequence) if len(rows) >= PRE_WINDOW_MESSAGES + MAX_WINDOW_TURNS else end
     turns: list[WindowTurn] = []
+    untrusted = untrusted_answers(rows)
     for row in rows:
-        if restates_a_shared_page(row) or restates_mail(row) or refused_by_guardrails(row.meta):
+        if str(row.id) in untrusted or refused_by_guardrails(row.meta):
             continue
-        text = extract_message_text(row.content)[:MAX_MESSAGE_CHARS]
+        text = words_to_learn_from(row)[:MAX_MESSAGE_CHARS]
         if not text.strip():
             continue
         turns.append(
@@ -986,7 +1097,24 @@ async def extraction_budget_exhausted(db: AsyncSession) -> tuple[bool, float, fl
     return spent >= cap, spent, cap
 
 
-async def extraction_spend_this_month(db: AsyncSession) -> float:
+async def person_extraction_budget_exhausted(db: AsyncSession, user_id: int) -> tuple[bool, float, float]:
+    """(exhausted, this person's extraction spend this month, their cap). A cap of 0 means uncapped.
+
+    The deployment-wide cap bounds the bill; this one bounds what one person
+    can make the platform spend on their behalf without being charged - a
+    large chat import, or a chat that never stops - so one account cannot use
+    up the month's extraction for everyone.
+    """
+
+    settings = await get_memory_settings(db)
+    cap = float(settings.get("extract_person_monthly_budget_usd") or 0.0)
+    if cap <= 0:
+        return False, 0.0, 0.0
+    spent = await extraction_spend_this_month(db, user_id=user_id)
+    return spent >= cap, spent, cap
+
+
+async def extraction_spend_this_month(db: AsyncSession, *, user_id: int | None = None) -> float:
     """Month-to-date extraction spend, UTC, matching the budget period."""
 
     from app.models.cost_accounting import UsageOperation
@@ -998,6 +1126,14 @@ async def extraction_spend_this_month(db: AsyncSession) -> float:
             select(func.coalesce(func.sum(UsageOperation.total_cost_usd), 0)).where(
                 UsageOperation.operation_type.in_(MONTHLY_BUDGET_OPERATION_TYPES),
                 UsageOperation.started_at >= month_start,
+                *(
+                    (
+                        UsageOperation.operation_type == "memory_extract",
+                        UsageOperation.user_id == int(user_id),
+                    )
+                    if user_id is not None
+                    else ()
+                ),
             )
         )
     ).scalar_one()
@@ -1293,6 +1429,16 @@ async def _mine_next_part(db: AsyncSession, job, *, completer: Any | None, first
         # spending limit to do.
         logger.warning(
             "memory extraction skipped, monthly budget reached spent=%.4f cap=%.4f job_id=%s",
+            spent,
+            cap,
+            job.id,
+        )
+        return False
+    exhausted, spent, cap = await person_extraction_budget_exhausted(db, int(job.user_id))
+    if exhausted:
+        # The same: this person's window stays open until next month or a higher cap.
+        logger.info(
+            "memory extraction skipped, the person's monthly budget is spent spent=%.4f cap=%.4f job_id=%s",
             spent,
             cap,
             job.id,

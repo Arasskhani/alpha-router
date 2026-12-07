@@ -98,6 +98,7 @@ export const REASON_LABELS: Record<string, string> = {
   saml_rejected: "SAML response rejected",
   oidc_rejected: "OIDC callback rejected",
   sso_code_invalid: "Sign-on code invalid or expired",
+  sso_code_other_browser: "Sign-on code used in a different browser",
   unknown: "Reason not recorded",
   rate_limited: "Too many attempts",
   password_changed: "Password changed",

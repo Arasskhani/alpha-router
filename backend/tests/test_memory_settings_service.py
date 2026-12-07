@@ -164,12 +164,26 @@ async def _defaults_and_validation() -> None:
         cleared = await update_memory_settings(db, {"extraction_model_id": None})
         assert cleared["extraction_model_id"] is None
 
-        # Per person, each month: summaries of their chats, and their chats' recall embeddings (0 = no cap).
-        assert (cleared["summary_person_monthly_budget_usd"], cleared["recall_person_monthly_budget_usd"]) == (0.0, 0.0)
+        # Per person, each month: extraction from, summaries of, and recall embeddings of their chats.
+        # Capped by default (nothing a person is charged for stops this spend); 0 = no cap.
+        assert (
+            cleared["extract_person_monthly_budget_usd"],
+            cleared["summary_person_monthly_budget_usd"],
+            cleared["recall_person_monthly_budget_usd"],
+        ) == (1.0, 1.0, 0.25)
         capped = await update_memory_settings(
-            db, {"summary_person_monthly_budget_usd": 2.5, "recall_person_monthly_budget_usd": 0.25}
+            db,
+            {
+                "extract_person_monthly_budget_usd": 0,
+                "summary_person_monthly_budget_usd": 2.5,
+                "recall_person_monthly_budget_usd": 0.5,
+            },
         )
-        assert (capped["summary_person_monthly_budget_usd"], capped["recall_person_monthly_budget_usd"]) == (2.5, 0.25)
+        assert (
+            capped["extract_person_monthly_budget_usd"],
+            capped["summary_person_monthly_budget_usd"],
+            capped["recall_person_monthly_budget_usd"],
+        ) == (0.0, 2.5, 0.5)
 
         from app.services.secret_crypto import encrypt_secret
 

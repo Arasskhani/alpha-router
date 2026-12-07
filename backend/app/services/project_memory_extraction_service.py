@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import ChatMessage, ChatSession
 from app.models.project import ProjectMemory, ProjectMemoryJob
+from app.services.chat_markers import SERVER_REPLY_META_KEY
 from app.services.memory_extraction_service import (
     MAX_MESSAGE_CHARS,
     MAX_OPS,
@@ -40,9 +41,9 @@ from app.services.memory_extraction_service import (
     extraction_budget_exhausted,
     fit_extraction_window,
     looks_like_injection,
-    restates_a_shared_page,
-    restates_mail,
     smaller_part,
+    untrusted_answers,
+    words_to_learn_from,
 )
 from app.services.memory_settings_service import (
     PROJECT_DENIED_CATEGORIES,
@@ -64,7 +65,6 @@ from app.services.project_memory_service import (
     sync_project_vector_enabled,
 )
 from app.services.usage_accounting_service import SUBJECT_PLATFORM
-from app.services.user_memory_service import extract_message_text
 
 logger = logging.getLogger(__name__)
 
@@ -177,10 +177,15 @@ async def build_project_extraction_window(
     )
     covered_to = int(rows[-1].sequence) if len(rows) >= PRE_WINDOW_MESSAGES + MAX_WINDOW_TURNS else end
     turns: list[ProjectWindowTurn] = []
+    untrusted = untrusted_answers(rows)
     for row in rows:
-        if restates_a_shared_page(row) or restates_mail(row):
+        if str(row.id) in untrusted:
             continue
-        text = extract_message_text(row.content)[:MAX_MESSAGE_CHARS]
+        # In a shared chat any member can store a message as the assistant's; only
+        # what the server itself wrote from the model is learned as the assistant's.
+        if str(row.role) == "assistant" and not (isinstance(row.meta, dict) and row.meta.get(SERVER_REPLY_META_KEY)):
+            continue
+        text = words_to_learn_from(row)[:MAX_MESSAGE_CHARS]
         if not text.strip():
             continue
         turns.append(

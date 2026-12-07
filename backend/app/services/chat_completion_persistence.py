@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import AsyncSessionLocal
 from app.models.agent_runtime import AgentRun
 from app.models.chat import ChatMessage, ChatSession
+from app.services.chat_markers import SERVER_REPLY_META_KEY
 from app.services.private_mode_service import (
     PrivateModePersistenceError,
     effective_private_mode,
@@ -390,6 +391,7 @@ class ChatCompletionPersister:
         if not partial:
             meta.update(self._completion_metadata)
         meta["streaming"] = partial
+        meta[SERVER_REPLY_META_KEY] = True
         if self.model_id:
             meta["modelId"] = self.model_id
         if self.model_name:
@@ -404,6 +406,7 @@ class ChatCompletionPersister:
             self.session_id,
             content,
             meta=meta or None,
+            server_reply=True,
         )
         await db.commit()
         self._last_persist_len = len(content)

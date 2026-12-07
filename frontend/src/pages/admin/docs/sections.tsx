@@ -739,6 +739,12 @@ export const docSections: DocSection[] = [
           <code>/v1</code> gateway is outside CSRF (API-key auth only).
         </p>
         <p>
+          An SSO sign-in is tied to the browser that started it: <code>/saml/login</code> and <code>/oidc/login</code>{" "}
+          give it a short-lived httpOnly cookie, and the one-time code in <code>/login?code=…</code> is only redeemed by a
+          browser carrying the same cookie. A sign-in link copied to another browser fails with "Invalid or expired login
+          code" and shows in Sign-in Activity as <code>sso_code_other_browser</code>.
+        </p>
+        <p>
           Allowed Origins include <code>FRONTEND_URL</code>, loopback <code>:8080</code>, and HTTP Origins on RFC1918
           addresses (single-box LAN). <code>Secure</code> cookies are set in production, with a carve-out for same-origin
           HTTP on private LAN installs.
@@ -893,7 +899,10 @@ export const docSections: DocSection[] = [
           <code>--network none</code>, read-only root, dropped capabilities, and resource limits. The broker’s Docker
           socket mount remains the residual host trust boundary — keep the broker on an internal network only and never
           publish port <code>8081</code>. Spreadsheet uploads are converted to CSV text before they reach the sandbox.
-          Generated PDF/CSV/JSON/text artifacts are bounded and validated twice, then stored in the requesting
+          PowerPoint (<code>.pptx</code>) attachments uploaded with Code Interpreter enabled are copied into the
+          workspace as original bytes (up to 5&nbsp;MiB per file) plus an optional <code>*.slides.txt</code> summary when
+          text was extracted; the sandbox image ships <code>python-pptx</code> for building or editing decks. Generated
+          PDF/PPTX/CSV/JSON/text artifacts are bounded and validated twice, then stored in the requesting
           user&apos;s Media library; no host volume is mounted into the sandbox. Each execution has a Job ID and an
           explicit cancel path, so Stop terminates the disposable container and releases its capacity slot.
         </p>
@@ -1025,6 +1034,14 @@ export const docSections: DocSection[] = [
             are not rejected at the TLS edge before they reach the app.
           </li>
           <li>Keep HTTP on 8080 during cutover, confirm <code>https://host:port/health</code>, then set <code>ALPHAROUTER_HTTP_BIND=127.0.0.1</code>.</li>
+          <li>
+            Once the edge serves HTTPS, a request that reaches port 8080 without passing through it is redirected to
+            HTTPS (<code>HTTP_DIRECT_ACCESS=redirect</code>); <code>/health</code>, <code>/ready</code>,{" "}
+            <code>/metrics</code>, loopback and <code>TRUSTED_PROXY_CIDRS</code> are exempt. The edge proves itself
+            with a secret it shares with the app, so a client that reaches 8080 directly cannot forge{" "}
+            <code>X-Forwarded-For</code> (<code>TRUST_LOCAL_GATEWAY_PROXY=auto</code>). Set it to <code>true</code>{" "}
+            only for a reverse proxy of your own on the same host.
+          </li>
           <li>Revert to HTTP from the same page if the listener does not come up.</li>
           <li>
             The page shows an expiry warning when the active certificate is near the end of its validity (and an error

@@ -86,7 +86,9 @@ from app.services import object_storage_service as oss
 from app.services.admin_ip_guard import AdminIpGuardMiddleware
 from app.services.auth_sync_scheduler import refresh_auth_sync_schedules
 from app.services.bounded_io import RequestBodyLimitMiddleware
+from app.services.client_ip import gateway_trust_mode
 from app.services.csrf_protection import CsrfProtectionMiddleware
+from app.services.direct_http_guard import DirectHttpGuardMiddleware
 from app.services.csrf_protection import development_origins as _development_origins
 from app.services.docs_guard import OpenApiDocsGuardMiddleware
 from app.services.observability import (
@@ -175,7 +177,7 @@ def _assert_production_safe() -> None:
         tls_edge_enabled=_tls_edge_enabled_from_disk(),
         http_bind=settings.alpharouter_http_bind,
         trusted_proxy_cidrs=settings.trusted_proxy_cidrs,
-        trust_local_gateway_proxy=settings.trust_local_gateway_proxy,
+        trust_local_gateway_proxy=gateway_trust_mode() != "never",
         allow_insecure_saml=bool(getattr(settings, "allow_insecure_saml", False)),
         guard_mode=settings.production_guard_mode,
     )
@@ -777,6 +779,8 @@ app.add_middleware(
 app.add_middleware(CsrfProtectionMiddleware)
 app.add_middleware(ObservabilityMiddleware)
 app.add_middleware(AdminIpGuardMiddleware)
+# Outermost: once HTTPS is on, nothing is served to a client that went around the edge.
+app.add_middleware(DirectHttpGuardMiddleware)
 
 app.include_router(auth.router)
 app.include_router(email_auth.router)

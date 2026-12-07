@@ -27,9 +27,25 @@ async function render(content: string, images?: "load" | "link") {
 }
 
 describe("images in an answer", () => {
-  it("load as before by default", async () => {
-    await render("![a chart](https://cdn.example.com/chart.png)");
-    expect(host.querySelector("img")?.getAttribute("src")).toBe("https://cdn.example.com/chart.png");
+  it("load when they are the app's own", async () => {
+    await render(`![a chart](/api/chat/media/7/file) ![b](${window.location.origin}/api/user/media/3/file)`);
+    const srcs = [...host.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(srcs).toEqual(["/api/chat/media/7/file", `${window.location.origin}/api/user/media/3/file`]);
+  });
+
+  it("from another site become links by default: the model chose the address", async () => {
+    // A web page, a document, an attachment or code output can ask for an image
+    // whose address carries the conversation away; drawn, it is fetched at once.
+    await render("![a chart](https://tracker.example/p.png?d=the-whole-chat)");
+    expect(host.querySelector("img")).toBeNull();
+    const link = host.querySelector("a.md-image-link");
+    expect(link?.textContent).toBe("Image: a chart");
+    expect(link?.getAttribute("href")).toBe("https://tracker.example/p.png?d=the-whole-chat");
+  });
+
+  it("from an address of the same name on another origin are links too", async () => {
+    await render(`![x](${window.location.protocol}//${window.location.hostname}.evil.example/p.png)`);
+    expect(host.querySelector("img")).toBeNull();
   });
 
   it("become links, never loaded, for an answer built from untrusted text", async () => {
@@ -67,8 +83,11 @@ describe("images in a streaming answer in a chat with a shared page", () => {
     expect(host.querySelector("a.md-image-link")?.getAttribute("href")).toBe("https://tracker.example/p.png?chat=secret");
   });
 
-  it("load in a chat without one", async () => {
+  it("in a chat without one still load only when they are the app's own", async () => {
+    expect(answerImages(followUp())).toBe("load");
     await render(streamed, answerImages(followUp()));
-    expect(host.querySelector("img")?.getAttribute("src")).toBe("https://tracker.example/p.png?chat=secret");
+    expect(host.querySelector("img")).toBeNull();
+    await render("![chart](/api/chat/media/7/file)", answerImages(followUp()));
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/api/chat/media/7/file");
   });
 });

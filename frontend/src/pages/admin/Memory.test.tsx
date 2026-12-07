@@ -31,6 +31,7 @@ const SETTINGS = {
   extract_min_new_messages: 2,
   extract_max_tokens: 2000,
   extract_monthly_budget_usd: 0,
+  extract_person_monthly_budget_usd: 1,
   max_per_user: 200,
   inject_max_items: 12,
   inject_max_chars: 2500,

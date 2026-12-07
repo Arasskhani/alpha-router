@@ -368,6 +368,42 @@ class TestTheModel:
         assert (log.source, log.user_id, log.success) == (jobs.USAGE_SOURCE, mail.person.id, True)
         assert float(user.budget_used_usd or 0) == 0
 
+    async def test_mail_cannot_drive_the_model_past_a_daily_limit_per_person(
+        self, mail, model_mode, monkeypatch, session_factory
+    ):
+        """Anyone can write to the person, and these calls are charged to no one: past the day's limit, rules decide."""
+        mail.exchange.add_message(OWN, "Can you call me?", to=TO_ME, received=at(9))
+        asked: list[dict] = []
+
+        async def complete(kwargs):  # pragma: no cover - must not be reached
+            asked.append(kwargs)
+            return {"choices": [{"message": {"content": json.dumps({"items": []})}}]}
+
+        async def used_up(_db, _user_id):
+            return jobs.MODEL_CALLS_PER_PERSON_PER_DAY
+
+        monkeypatch.setattr(jobs, "_complete", complete)
+        monkeypatch.setattr(jobs, "model_calls_today", used_up)
+        await jobs.job_mail_needs_action()
+        assert asked == []
+        (item,) = await _items(session_factory)
+        assert (item.source, item.reason) == ("rules", "Asks you a question")
+
+    async def test_the_day_counts_this_persons_detection_calls(self, db_session, mail, model_mode, monkeypatch):
+        async def complete(kwargs):
+            from litellm.types.utils import Choices, Message, ModelResponse, Usage
+
+            return ModelResponse(
+                choices=[Choices(index=0, finish_reason="stop", message=Message(content=json.dumps({"items": []})))],
+                usage=Usage(prompt_tokens=10, completion_tokens=2, total_tokens=12),
+            )
+
+        monkeypatch.setattr(jobs, "_complete", complete)
+        assert await jobs.model_calls_today(db_session, mail.person.id) == 0
+        mail.exchange.add_message(OWN, "Hi", body="Just saying hi", to=TO_ME, received=at(9))
+        await jobs.job_mail_needs_action()
+        assert await jobs.model_calls_today(db_session, mail.person.id) == 1
+
     async def test_a_model_that_fails_leaves_it_to_the_rules(self, mail, model_mode, monkeypatch, session_factory):
         mail.exchange.add_message(OWN, "Can you call me?", to=TO_ME, received=at(9))
 

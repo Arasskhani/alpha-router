@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.branding import PRODUCT_NAME
+from app.core.archive_safety import ArchiveSafetyError, validate_ooxml_archive
 from app.sandbox.contracts import (
     CapacityStatus,
     ErrorCode,
@@ -99,6 +100,7 @@ _ARTIFACT_MIME_BY_SUFFIX = {
     ".json": "application/json",
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 _semaphore = asyncio.Semaphore(MAX_CONCURRENT_SANDBOXES)
 logger = logging.getLogger(__name__)
@@ -218,6 +220,12 @@ def _validate_artifact_content(name: str, content: bytes) -> None:
     if suffix == ".pdf":
         if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-2048:]:
             raise ValueError("Invalid PDF artifact")
+        return
+    if suffix == ".pptx":
+        try:
+            validate_ooxml_archive(content, ".pptx")
+        except ArchiveSafetyError as exc:
+            raise ValueError("Invalid PPTX artifact") from exc
         return
     try:
         text = content.decode("utf-8")

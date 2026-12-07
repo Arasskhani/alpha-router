@@ -53,6 +53,11 @@ SETTING_KEYS = {
     "memory_feature_enabled": "true",
     "memory_extraction_model_id": "",
     "memory_extract_monthly_budget_usd": "0",
+    # Per person: a person can make the background spend on their own (a large chat import, a long
+    # chat), and nothing they are charged for stops it. Small enough to bound that, large enough
+    # never to be reached in ordinary use. 0 = uncapped; a deployment that saved its settings keeps
+    # what it saved.
+    "memory_extract_person_monthly_budget_usd": "1",
     "memory_embedding_model": "",
     "memory_embedding_dimensions": "",
     "memory_extract_debounce_seconds": "30",
@@ -81,8 +86,8 @@ SETTING_KEYS = {
     "memory_summary_model_id": "",
     "memory_summary_keep_recent": "20",
     "memory_summary_monthly_budget_usd": "0",
-    "memory_summary_person_monthly_budget_usd": "0",
-    "memory_recall_person_monthly_budget_usd": "0",
+    "memory_summary_person_monthly_budget_usd": "1",
+    "memory_recall_person_monthly_budget_usd": "0.25",
     "memory_recall_enabled": "true",
     "memory_plan_enabled": "true",
     "memory_plan_ttl_days": "90",
@@ -235,6 +240,10 @@ def parse_memory_settings(raw: dict[str, str]) -> dict[str, Any]:
         "extract_monthly_budget_usd": _as_float(
             raw.get("memory_extract_monthly_budget_usd"), 0.0, minimum=0.0, maximum=1_000_000.0
         ),
+        # Per person, their personal chats; 0 = uncapped.
+        "extract_person_monthly_budget_usd": _as_float(
+            raw.get("memory_extract_person_monthly_budget_usd"), 1.0, minimum=0.0, maximum=1_000_000.0
+        ),
         "max_per_user": _as_int(raw.get("memory_max_per_user"), 200, minimum=10, maximum=500),
         # 12 and 2,500 until the memory work of September 2026: a person with a few months of memories had
         # most of them left out of every turn. A deployment that saved its settings keeps what it saved.
@@ -274,11 +283,11 @@ def parse_memory_settings(raw: dict[str, str]) -> dict[str, Any]:
         ),
         # Per person, their personal chats: summaries and digests; 0 = uncapped.
         "summary_person_monthly_budget_usd": _as_float(
-            raw.get("memory_summary_person_monthly_budget_usd"), 0.0, minimum=0.0, maximum=1_000_000.0
+            raw.get("memory_summary_person_monthly_budget_usd"), 1.0, minimum=0.0, maximum=1_000_000.0
         ),
         # Per person, the embeddings of their personal chats for recall; 0 = uncapped.
         "recall_person_monthly_budget_usd": _as_float(
-            raw.get("memory_recall_person_monthly_budget_usd"), 0.0, minimum=0.0, maximum=1_000_000.0
+            raw.get("memory_recall_person_monthly_budget_usd"), 0.25, minimum=0.0, maximum=1_000_000.0
         ),
         # A new turn reads the related parts of the person's earlier chats; needs an embedding model.
         "recall_enabled": _as_bool(raw.get("memory_recall_enabled"), True),
@@ -389,6 +398,7 @@ def _raw_from_values(values: dict[str, Any]) -> dict[str, str]:
         "memory_extract_min_new_messages": str(values["extract_min_new_messages"]),
         "memory_extract_max_tokens": str(values["extract_max_tokens"]),
         "memory_extract_monthly_budget_usd": str(values["extract_monthly_budget_usd"]),
+        "memory_extract_person_monthly_budget_usd": str(values["extract_person_monthly_budget_usd"]),
         "memory_max_per_user": str(values["max_per_user"]),
         "memory_inject_max_items": str(values["inject_max_items"]),
         "memory_inject_max_chars": str(values["inject_max_chars"]),
@@ -446,6 +456,7 @@ async def update_memory_settings(db: AsyncSession, updates: dict[str, Any]) -> d
         "extract_min_new_messages": "memory_extract_min_new_messages",
         "extract_max_tokens": "memory_extract_max_tokens",
         "extract_monthly_budget_usd": "memory_extract_monthly_budget_usd",
+        "extract_person_monthly_budget_usd": "memory_extract_person_monthly_budget_usd",
         "max_per_user": "memory_max_per_user",
         "inject_max_items": "memory_inject_max_items",
         "inject_max_chars": "memory_inject_max_chars",

@@ -68,25 +68,42 @@ async def _with_client(op):
         raise SamlStateUnavailable(str(exc)) from exc
 
 
-async def remember_authn_request(request_id: str) -> None:
+async def remember_authn_request(request_id: str, *, browser: str | None = None) -> None:
+    """Record an AuthnRequest this SP issued, with the digest of the browser that asked for it."""
     ttl = max(30, int(getattr(get_settings(), "saml_request_ttl_seconds", 600) or 600))
 
     async def op(client):
-        await client.set(_REQ_PREFIX + request_id, "1", ex=ttl)
+        await client.set(_REQ_PREFIX + request_id, browser or "1", ex=ttl)
 
     await _with_client(op)
 
 
-async def consume_authn_request(request_id: str | None) -> bool:
-    """Atomically remove the outstanding request. False if it was not there."""
+async def take_authn_request(request_id: str | None) -> str | None:
+    """Atomically remove the outstanding request and return what was recorded with it.
+
+    None when it was not there. The value is the browser digest given to
+    ``remember_authn_request``, or "1" for a request recorded without one.
+    """
     if not request_id:
-        return False
+        return None
 
     async def op(client):
-        # DEL returns the number of keys removed: 1 means we owned the request.
-        return int(await client.delete(_REQ_PREFIX + request_id) or 0) == 1
+        key = _REQ_PREFIX + request_id
+        value = await client.get(key)
+        # DEL returns the number of keys removed: 1 means we owned the request,
+        # so two Responses racing for it cannot both win.
+        if int(await client.delete(key) or 0) != 1:
+            return None
+        if isinstance(value, bytes):
+            value = value.decode("utf-8", "replace")
+        return str(value) if value else "1"
 
     return await _with_client(op)
+
+
+async def consume_authn_request(request_id: str | None) -> bool:
+    """Atomically remove the outstanding request. False if it was not there."""
+    return await take_authn_request(request_id) is not None
 
 
 async def register_assertion(assertion_id: str, not_on_or_after: float | None) -> bool:

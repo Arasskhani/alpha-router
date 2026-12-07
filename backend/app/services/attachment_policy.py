@@ -534,6 +534,38 @@ def build_media_content_disposition(file_name: str, *, disposition: str) -> str:
     return f"{disp}; filename=\"{ascii_name}\"; filename*=UTF-8''{utf8_name}"
 
 
+# A cited knowledge source is shown in a new tab only when its type cannot run
+# script there. Anything else - HTML, SVG, XML, an unknown or a mislabelled
+# type - is handed over as an opaque download. Inline images go through the
+# same "image and not active" test as personal media.
+CITATION_INLINE_MIMES: frozenset[str] = frozenset(
+    {
+        "application/pdf",
+        "text/plain",
+        "text/csv",
+        "text/markdown",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+    }
+)
+
+
+def citation_response_type_and_disposition(*, file_name: str, stored_mime: str | None) -> tuple[str, str]:
+    """Safe (media_type, Content-Disposition) for a cited knowledge source.
+
+    The knowledge base accepts ``text/html`` and a URL connector keeps whatever
+    type the remote site sent, so the stored type cannot be replayed: served
+    inline, an HTML source ran script on the application's own origin.
+    """
+    stored = _normalize_mime(stored_mime)
+    if stored in CITATION_INLINE_MIMES and stored not in UNSAFE_MEDIA_MIMES:
+        mime = "text/plain; charset=utf-8" if stored.startswith("text/") else stored
+        return mime, build_media_content_disposition(file_name, disposition="inline")
+    return "application/octet-stream", build_media_content_disposition(file_name, disposition="attachment")
+
+
 def media_response_type_and_disposition(
     *,
     file_name: str,

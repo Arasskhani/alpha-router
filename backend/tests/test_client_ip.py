@@ -71,14 +71,15 @@ def gateway_peer(monkeypatch):
     client_ip_module.reset_gateway_cache()
 
 
-def test_docker_gateway_peer_is_trusted_so_edge_xff_is_used(gateway_peer):
-    # The host-network TLS edge reaches the app through the published port, so
-    # Docker rewrites the source address to the bridge gateway.
+def test_docker_gateway_peer_alone_is_not_trusted(gateway_peer):
+    # On Docker Desktop, rootless Docker or with the userland proxy, every client
+    # reaching 8080 directly arrives from the gateway. Without the edge's secret
+    # its X-Forwarded-For is a forgery, not a forwarded address.
     ip = resolve_client_ip(
         _request(gateway_peer, "198.51.100.7"),
         trusted_cidrs="127.0.0.1/32,::1/128",
     )
-    assert ip == "198.51.100.7"
+    assert ip == gateway_peer
 
 
 def test_gateway_trust_can_be_disabled(gateway_peer, monkeypatch):

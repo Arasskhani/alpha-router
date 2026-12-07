@@ -22,12 +22,38 @@ from app.services import code_interpreter_service as cis
 from app.services import proxy_service
 from app.services.code_interpreter_service import (
     ATTACH_PREFIX,
+    MAX_WORKSPACE_BINARY_FILE_BYTES,
     code_interpreter_workspace_message,
     hydrate_binary_workspace_files,
+    hydrate_pptx_workspace_files,
     run_python_sandbox,
 )
 
 PSD_BYTES = b"8BPS\x00\x01" + bytes(range(256))
+
+
+def _minimal_pptx_bytes() -> bytes:
+    from io import BytesIO
+
+    from pptx import Presentation
+
+    buf = BytesIO()
+    Presentation().save(buf)
+    return buf.getvalue()
+
+
+PPTX_BYTES = _minimal_pptx_bytes()
+
+
+def _pptx_att(name: str, url: str, *, text: str | None = "Slide 1") -> dict:
+    return {
+        "name": name,
+        "kind": "document",
+        "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "url": url,
+        "text": text,
+        "size_bytes": len(PPTX_BYTES),
+    }
 
 
 def _attach_message(*attachments: dict) -> dict:
@@ -75,6 +101,61 @@ def stub_project_reader(monkeypatch):
     reader = AsyncMock(return_value=None)
     monkeypatch.setattr(cis, "read_project_media_bytes", reader)
     return reader
+
+
+# ---- hydrate_pptx_workspace_files ----
+
+
+async def test_pptx_replaces_extracted_text_with_bytes_and_sidecar(db_session, user, monkeypatch):
+    row = MediaAsset(
+        user_id=user.id,
+        kind="document",
+        mime_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        file_name="deck.pptx",
+        storage_path=f"cdn/u/{user.id}/deck.pptx",
+        size_bytes=len(PPTX_BYTES),
+    )
+    db_session.add(row)
+    await db_session.flush()
+    monkeypatch.setattr(cis, "read_media_bytes", AsyncMock(return_value=PPTX_BYTES))
+
+    messages = [_attach_message(_pptx_att("deck.pptx", f"/api/chat/media/{row.id}/file"))]
+    files, notes = await hydrate_pptx_workspace_files(
+        db_session,
+        user=user,
+        messages=messages,
+        files={"deck.pptx": "extracted slide text"},
+        max_files=10,
+        max_total_bytes=10_000_000,
+    )
+
+    assert notes == []
+    assert isinstance(files["deck.pptx"], bytes)
+    assert files["deck.pptx"] == PPTX_BYTES
+    assert files["deck.slides.txt"] == "Slide 1"
+    msg = code_interpreter_workspace_message(files)
+    assert "python-pptx" in msg
+
+
+async def test_pptx_binary_hydrate_skips_oversized_declared_size(db_session, user):
+    row = await _personal_asset(db_session, user.id, file_name="big.pptx")
+    messages = [
+        _attach_message(
+            {
+                **_pptx_att("big.pptx", f"/api/chat/media/{row.id}/file", text=None),
+                "size_bytes": MAX_WORKSPACE_BINARY_FILE_BYTES + 1,
+                "binary": True,
+                "text": None,
+            }
+        )
+    ]
+
+    files, notes = await hydrate_pptx_workspace_files(
+        db_session, user=user, messages=messages, files={}, max_files=10, max_total_bytes=10_000_000
+    )
+
+    assert "big.pptx" not in files
+    assert any("per-file limit" in note for note in notes)
 
 
 # ---- hydrate_binary_workspace_files ----
@@ -379,6 +460,7 @@ async def test_subprocess_writes_bytes_intact():
 
 def test_preflight_hydrates_binaries_and_carries_notes():
     source = inspect.getsource(proxy_service.preflight_stream_chat)
+    assert "hydrate_pptx_workspace_files(" in source
     assert "hydrate_binary_workspace_files(" in source
     assert "code_interpreter_workspace_notes=workspace_notes" in source
     names = {f.name for f in fields(proxy_service.ResolvedStreamContext)}

@@ -93,6 +93,7 @@ from app.services.code_interpreter_service import (
     code_interpreter_nudge_message,
     extract_last_python_block,
     hydrate_binary_workspace_files,
+    hydrate_pptx_workspace_files,
     run_python_sandbox,
     workspace_files_from_messages,
 )
@@ -835,14 +836,24 @@ async def preflight_stream_chat(  # noqa: C901 -- Phase 4 split; complexity must
         if user_id is not None:
             user = await db.get(User, user_id)
             if user is not None:
-                workspace_files, workspace_notes = await hydrate_binary_workspace_files(
+                messages = list(body.get("messages") or [])
+                workspace_files, pptx_notes = await hydrate_pptx_workspace_files(
                     db,
                     user=user,
-                    messages=list(body.get("messages") or []),
+                    messages=messages,
                     files=workspace_files,
                     max_files=max_workspace_files,
                     max_total_bytes=max_workspace_bytes,
                 )
+                workspace_files, binary_notes = await hydrate_binary_workspace_files(
+                    db,
+                    user=user,
+                    messages=messages,
+                    files=workspace_files,
+                    max_files=max_workspace_files,
+                    max_total_bytes=max_workspace_bytes,
+                )
+                workspace_notes = pptx_notes + binary_notes
         capacity_subject = await _code_interpreter_capacity_subject(
             db,
             user_id=user_id,

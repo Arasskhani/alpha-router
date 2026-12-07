@@ -239,6 +239,21 @@ function safeCitationFileName(value: string | null | undefined): string {
   return cleaned || "citation-source";
 }
 
+/** The types a cited source may be opened as in a tab; null means download it instead. */
+const CITATION_VIEW_TYPES: Record<string, string> = {
+  "application/pdf": "application/pdf",
+  "text/plain": "text/plain;charset=utf-8",
+  "image/png": "image/png",
+  "image/jpeg": "image/jpeg",
+  "image/gif": "image/gif",
+  "image/webp": "image/webp",
+};
+
+export function citationViewType(contentType: string | null | undefined): string | null {
+  const bare = (contentType || "").split(";")[0].trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(CITATION_VIEW_TYPES, bare) ? CITATION_VIEW_TYPES[bare] : null;
+}
+
 export async function openAgentCitationSource(
   runId: string,
   citation: Pick<AgentCitation, "citation_id" | "file_name">,
@@ -258,11 +273,17 @@ export async function openAgentCitationSource(
     }
     throw new Error(message);
   }
-  const blobUrl = URL.createObjectURL(await response.blob());
+  const received = await response.blob();
+  // A blob URL runs on the app's own origin and keeps none of the response's
+  // headers (no CSP, no attachment). So only a type that cannot run script is
+  // opened in a tab, rebuilt with that exact type; anything else is downloaded.
+  const viewType = citationViewType(received.type);
+  const blob = mode === "view" && viewType ? new Blob([received], { type: viewType }) : received;
+  const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = blobUrl;
   link.rel = "noopener noreferrer";
-  if (mode === "view") {
+  if (mode === "view" && viewType) {
     link.target = "_blank";
   } else {
     link.download = safeCitationFileName(citation.file_name);

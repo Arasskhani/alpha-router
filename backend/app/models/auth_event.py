@@ -78,6 +78,7 @@ REASON_CODES: tuple[str, ...] = (
     "saml_rejected",
     "oidc_rejected",
     "sso_code_invalid",
+    "sso_code_other_browser",
     "unknown",
     # login_rate_limited
     "rate_limited",

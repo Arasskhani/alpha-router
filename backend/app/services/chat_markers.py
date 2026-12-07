@@ -63,6 +63,12 @@ BROWSER_TOOL_CHOICE_BODY_KEY = "_browser_tool_choice"
 BROWSER_REASONING_BODY_KEY = "_browser_reasoning"
 #: Where the agent's conversation settles (the index of the last message that reads the same at its next steps).
 BROWSER_CACHE_POINT_BODY_KEY = "_browser_cache_point"
+#: Assistant message meta, ``true``: the server wrote this answer from the model's stream
+#: (``/api/chat/completions`` with ``persist_chat``). A browser can also store an assistant message
+#: (an append, a replace, the last-message patch), and in a project's shared chat any member could
+#: so put words in the assistant's mouth. Project memory is learned only from answers with this mark,
+#: and a client that changes such an answer's text loses it.
+SERVER_REPLY_META_KEY = "serverReply"
 #: Assistant message meta: a Guardrails rule refused the turn; ``{"message": str}`` is shown in place of an answer.
 GUARDRAIL_BLOCKED_META_KEY = "guardrailBlocked"
 #: User message meta: the message a rule refused, kept with its values hidden and never sent to a model again.

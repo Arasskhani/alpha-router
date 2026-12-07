@@ -98,6 +98,8 @@ async def _messages(db: AsyncSession, session: ChatSession, count: int, *, reply
                 role="user" if user_turn else "assistant",
                 content=content,
                 sequence=sequence,
+                # Answers the server wrote from the model's stream (project memory learns only from those).
+                meta={} if user_turn else {"serverReply": True},
             )
         )
     await db.commit()

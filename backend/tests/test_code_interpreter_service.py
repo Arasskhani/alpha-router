@@ -245,6 +245,33 @@ def _artifact_payload(name: str, content: bytes, mime_type: str) -> dict:
     }
 
 
+def _minimal_pptx_bytes() -> bytes:
+    from io import BytesIO
+
+    from pptx import Presentation
+
+    buf = BytesIO()
+    Presentation().save(buf)
+    return buf.getvalue()
+
+
+def test_validate_artifact_content_accepts_pptx():
+    pptx = _minimal_pptx_bytes()
+    cis._validate_artifact_content("deck.pptx", pptx)
+
+
+def test_validate_artifact_content_rejects_malformed_pptx():
+    with pytest.raises(ValueError, match="Invalid PPTX"):
+        cis._validate_artifact_content("deck.pptx", b"not-a-pptx")
+
+
+def test_decode_broker_artifacts_accepts_valid_pptx():
+    pptx = _minimal_pptx_bytes()
+    artifacts = cis._decode_broker_artifacts([_artifact_payload("deck.pptx", pptx, cis._PPTX_MIME)])
+    assert artifacts[0].name == "deck.pptx"
+    assert artifacts[0].content == pptx
+
+
 def test_decode_broker_artifacts_accepts_valid_pdf_and_csv():
     pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"
     csv = b"name,value\nalpha,1\n"

@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.models.security import TlsCertificate
 from app.models.system import SystemSetting
 from app.services.client_ip import local_gateway_networks
+from app.services.edge_proxy_secret import EDGE_SECRET_HEADER, edge_proxy_secret
 from app.services.tls_certificate_service import (
     TlsCertificateError,
     decrypt_private_key,
@@ -82,8 +83,13 @@ def render_nginx_config(
     upstream: str = "127.0.0.1:8080",
     max_body_mb: int = DEFAULT_MAX_BODY_MB,
     json_body_mb: int | None = None,
+    edge_secret: str | None = None,
 ) -> str:
     """Render the edge config.
+
+    Every forwarded request carries the edge's secret (``edge_proxy_secret``),
+    set by nginx over anything the client sent, so the app can tell the edge
+    from any other client that reaches it through the Docker gateway.
 
     ``max_body_mb`` is the upload ceiling and stays on the http block (the
     value read_nginx_client_max_body_mb() reads back). Ordinary JSON routes get
@@ -101,9 +107,14 @@ def render_nginx_config(
         json_body_mb = default_json_body_mb()
     json_body_mb = max(1, min(int(json_body_mb), max(1, int(max_body_mb))))
     large_paths = "|".join(re.escape(prefix.lstrip("/")) for prefix in LARGE_BODY_PATH_PREFIXES)
+    if edge_secret is None:
+        edge_secret = edge_proxy_secret(create=True)
+    secret_directive = (
+        f'            proxy_set_header {EDGE_SECRET_HEADER} "{edge_secret}";\n' if edge_secret.isalnum() else ""
+    )
     proxy_directives = f"""            proxy_pass http://{upstream};
             proxy_http_version 1.1;
-            proxy_set_header Host $host;
+{secret_directive}            proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto https;
@@ -287,7 +298,11 @@ def nginx_conf_matches(text: str, *, max_body_mb: int, json_body_mb: int | None 
     ticket_location = (
         f"location ~ ^/({TICKET_UPLOAD_PATH_PATTERN})$ {{\n            client_max_body_size {TICKET_UPLOAD_BODY_MB}m;"
     )
-    return f"client_max_body_size {json_mb}m;" in text and ticket_location in text
+    if f"client_max_body_size {json_mb}m;" not in text or ticket_location not in text:
+        return False
+    # A conf rendered before the edge sent its secret (or with an older one) is re-rendered.
+    secret = edge_proxy_secret(create=True)
+    return not secret or f'proxy_set_header {EDGE_SECRET_HEADER} "{secret}";' in text
 
 
 def read_nginx_client_max_body_mb(conf_path: Path | None = None) -> int | None:

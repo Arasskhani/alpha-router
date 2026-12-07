@@ -240,12 +240,17 @@ async def test_12_an_sso_code_that_does_not_exchange(recorded):
 
 async def test_a_successful_exchange_does_not_record_a_second_sign_in(recorded):
     """Success was recorded at the ACS / callback, where the account was resolved."""
-    payload = {"token": "t", "role": "user", "is_active": True}
+    from app.services import sso_binding
+
+    bind = "b" * 43
+    payload = {"token": "t", "role": "user", "is_active": True, "browser": sso_binding._digest(bind)}
     with (
         patch.object(auth_api, "consume_code", AsyncMock(return_value=payload)),
         patch.object(auth_api, "set_session_cookies"),
     ):
-        await auth_api._sso_exchange(auth_api.ExchangeRequest(code="ok"), MagicMock(), _request())
+        await auth_api._sso_exchange(
+            auth_api.ExchangeRequest(code="ok"), MagicMock(), _request(cookies={sso_binding.COOKIE_NAME: bind})
+        )
     assert recorded.await_count == 0
 
 

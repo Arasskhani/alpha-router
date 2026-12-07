@@ -147,7 +147,12 @@ async def _window_and_gates() -> None:
             to_sequence=2,
         )
         blob = " ".join(turn.text for turn in window.turns)
-        assert "Fasting glucose 180" in blob
+        # A file's text is not the person's words: only what they typed and the file's name are read,
+        # and the answer that restates the file is skipped.
+        assert "please read this" in blob
+        assert "labs.pdf" in blob
+        assert "Fasting glucose 180" not in blob
+        assert "Your fasting glucose is elevated." not in blob
         assert "BEGIN_UNTRUSTED" not in blob
         from app.services.memory_extraction_service import _window_prompt
 
@@ -178,7 +183,7 @@ async def _window_and_gates() -> None:
         total_chars = sum(len(turn.text) for turn in wide.turns)
         assert total_chars <= MAX_WINDOW_CHARS
         assert all(len(turn.text) <= 4000 for turn in wide.turns)
-        assert [turn.sequence for turn in wide.turns][:3] == [1, 2, 3]
+        assert [turn.sequence for turn in wide.turns][:3] == [1, 3, 4]
         assert wide.to_sequence == wide.turns[-1].sequence < 19
         rest = await build_extraction_window(
             db,

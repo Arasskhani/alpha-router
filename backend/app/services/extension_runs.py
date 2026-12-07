@@ -3,9 +3,10 @@
 The run's steps went to the model one call at a time and were never a chat;
 what the person keeps is a chat of two messages - their task, and the agent's
 answer with the list of what it did - so the run can be found again beside
-their other conversations. Nothing a page said is in it: no page text, no
-screenshots, nothing the agent typed; a step is its tool, what it was about
-(the element's name at most), and how it ended.
+their other conversations. No page text is in it, no screenshots, nothing the
+agent typed; a step is its tool, what it was about (the element's name at
+most), and how it ended. The answer is still the model's account of pages it
+read, so it is marked as one built from pages (``pageContext``).
 
 Saving is the administrator's to allow (``save_runs``), and the person's to
 decline for one run with a private run (``private_runs``), in which case the
@@ -19,6 +20,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.chat import ChatMessage
+from app.services.chat_markers import PAGE_CONTEXT_META_KEY
 from app.services.extension_settings import ExtensionSettings
 from app.services.user_chat_storage_service import append_session_messages, create_chat_session
 
@@ -119,7 +122,7 @@ async def save_run(db: AsyncSession, settings: ExtensionSettings, *, user_id: in
             "updatedAt": now,
         },
     )
-    await append_session_messages(
+    stored = await append_session_messages(
         db,
         user_id,
         str(session["id"]),
@@ -128,4 +131,15 @@ async def save_run(db: AsyncSession, settings: ExtensionSettings, *, user_id: in
             {"role": "assistant", "content": run_answer(run), "modelId": run.model, "receivedAt": now},
         ],
     )
+    # The answer is the model's account of pages it read and of their elements'
+    # names: page text by another route. Marked as built from pages, like a
+    # page-context answer, it is never learned as memory or recalled into
+    # another chat, and the web app shows its images as links. In the same
+    # transaction as the append, before any job that reads it can run.
+    for message in stored or []:
+        if message.get("role") == "assistant":
+            row = await db.get(ChatMessage, str(message["id"]))
+            if row is not None:
+                row.meta = {**(row.meta if isinstance(row.meta, dict) else {}), PAGE_CONTEXT_META_KEY: {"sites": []}}
+    await db.flush()
     return str(session["id"])

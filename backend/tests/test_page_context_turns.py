@@ -25,7 +25,7 @@ from app.models.connection import Connection
 from app.models.model_catalog import AIModel
 from app.services import chat_completion_persistence, chat_turn_context, proxy_service
 from app.services.chat_completion_persistence import ChatCompletionPersister
-from app.services.chat_markers import PAGE_CONTEXT_BODY_KEY, PAGE_CONTEXT_META_KEY
+from app.services.chat_markers import PAGE_CONTEXT_BODY_KEY, PAGE_CONTEXT_META_KEY, SERVER_REPLY_META_KEY
 from app.services.chat_turn_context import AGENT_IN_PAGE_CHAT, build_turn_context
 from app.services.memory_extraction_service import build_extraction_window
 from app.services.project_memory_extraction_service import build_project_extraction_window
@@ -445,7 +445,7 @@ class TestMemoryIsNeverLearnedFromIt:
         session_id = await _session(db, user)
         rows = [
             ("user", "I lead the Apollo project.", {}),
-            ("assistant", "Noted.", {}),
+            ("assistant", "Noted.", {SERVER_REPLY_META_KEY: True}),
             ("user", "Summarize this page", {}),
             (
                 "assistant",

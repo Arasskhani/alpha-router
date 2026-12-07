@@ -73,6 +73,31 @@ def test_runner_collects_only_new_allowlisted_regular_files(tmp_path, monkeypatc
     assert any("not a regular file" in warning for warning in warnings)
 
 
+def _minimal_pptx_bytes() -> bytes:
+    from io import BytesIO
+
+    from pptx import Presentation
+
+    buf = BytesIO()
+    Presentation().save(buf)
+    return buf.getvalue()
+
+
+def test_runner_collects_valid_pptx_artifact(tmp_path, monkeypatch):
+    runner = _load_runner()
+    monkeypatch.setattr(runner, "WORKDIR", str(tmp_path))
+
+    pptx = _minimal_pptx_bytes()
+    (tmp_path / "deck.pptx").write_bytes(pptx)
+    (tmp_path / "bad.pptx").write_bytes(b"not-a-zip")
+
+    artifacts, warnings = runner._collect_artifacts(set())
+
+    assert [item["name"] for item in artifacts] == ["deck.pptx"]
+    assert base64.b64decode(artifacts[0]["content_base64"]) == pptx
+    assert any("invalid PPTX" in warning for warning in warnings)
+
+
 def test_runner_collects_non_english_artifact_names(tmp_path, monkeypatch):
     runner = _load_runner()
     monkeypatch.setattr(runner, "WORKDIR", str(tmp_path))

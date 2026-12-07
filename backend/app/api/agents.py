@@ -34,6 +34,7 @@ from app.services.agent_policy_service import (
     AgentPolicyValidationError,
     resolve_agent_policies,
 )
+from app.services.attachment_policy import citation_response_type_and_disposition
 from app.services.knowledge_crypto_service import decrypt_bytes
 from app.services.knowledge_object_store import default_knowledge_object_store
 from app.services.list_bounds import ADMIN_LIST_HARD_CAP
@@ -214,16 +215,23 @@ async def download_citation_source(
         )
     except (FileNotFoundError, ObjectNotFoundError, ValueError):
         raise HTTPException(404, "Citation source not found") from None
-    safe_name = (version.file_name or "source").replace('"', "").replace("\r", "").replace("\n", "")
-    ascii_name = "".join(ch if 32 <= ord(ch) < 127 else "_" for ch in safe_name) or "source"
-    return Response(
-        content=data,
-        media_type=version.mime_type or "application/octet-stream",
-        headers={
-            "Content-Disposition": f'inline; filename="{ascii_name}"',
-            "X-Content-Type-Options": "nosniff",
-        },
+    media_type, disposition = citation_response_type_and_disposition(
+        file_name=version.file_name or "source",
+        stored_mime=version.mime_type,
     )
+    headers = {
+        "Content-Disposition": disposition,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+    }
+    # A PDF is left to the browser's viewer, which a sandboxed document cannot
+    # load. Everything else is also sandboxed: no script, no same-origin access,
+    # even if it is ever opened directly rather than through the page.
+    if not media_type.startswith("application/pdf"):
+        headers["Content-Security-Policy"] = (
+            "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
+        )
+    return Response(content=data, media_type=media_type, headers=headers)
 
 
 @router.get("/handoffs/pending")

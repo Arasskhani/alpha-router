@@ -15,6 +15,7 @@ import hashlib
 import io
 import json
 import os
+import zipfile
 import signal
 import sys
 import traceback
@@ -42,6 +43,7 @@ _ARTIFACT_MIME_BY_SUFFIX = {
     ".json": "application/json",
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 
@@ -126,12 +128,27 @@ def _emit(
     sys.__stdout__.flush()
 
 
+def _validate_pptx_structure(content: bytes) -> str | None:
+    if not content.startswith(b"PK"):
+        return "invalid PPTX (not a ZIP archive)"
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            names = {entry.replace("\\", "/") for entry in archive.namelist()}
+    except zipfile.BadZipFile:
+        return "invalid PPTX archive"
+    if "ppt/presentation.xml" not in names or "[Content_Types].xml" not in names:
+        return "invalid PPTX structure"
+    return None
+
+
 def _validate_artifact_content(name: str, content: bytes) -> str | None:
     suffix = os.path.splitext(name)[1].lower()
     if suffix == ".pdf":
         if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-2048:]:
             return "invalid PDF signature"
         return None
+    if suffix == ".pptx":
+        return _validate_pptx_structure(content)
     try:
         text = content.decode("utf-8")
     except UnicodeDecodeError:

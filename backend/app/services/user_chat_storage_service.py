@@ -31,6 +31,7 @@ from app.services.chat_markers import (
     CONTEXT_FIT_META_KEY,
     PAGE_CONTEXT_META_KEY,
     RECALLED_CHATS_META_KEY,
+    SERVER_REPLY_META_KEY,
     SPEECH_MESSAGE_PREFIX,
     SPEECH_PENDING_MARKER,
     VIDEO_MESSAGE_PREFIX,
@@ -1494,6 +1495,9 @@ async def replace_session_messages(
             for key in _SERVER_OWNED_META_KEYS:
                 if previous_meta.get(key) is not None:
                     message_meta[key] = previous_meta[key]
+            # The server's mark stays only on the words the server wrote.
+            if previous_meta.get(SERVER_REPLY_META_KEY) and (previous.content or "") == content:
+                message_meta[SERVER_REPLY_META_KEY] = True
             agent_run_id = previous.agent_run_id
         elif previous is not None and role == "user":
             previous_meta = previous.meta if isinstance(previous.meta, dict) else {}
@@ -1753,8 +1757,14 @@ async def update_last_session_message(
     *,
     meta: dict[str, Any] | None = None,
     expected_revision: int | None = None,
+    server_reply: bool = False,
 ) -> dict[str, Any] | None:
-    """Update the last message in a session (streaming / image finalize)."""
+    """Update the last message in a session (streaming / image finalize).
+
+    ``server_reply``: the server writes this from the model's stream. A write
+    from anyone else that changes the text drops the answer's server mark
+    (``SERVER_REPLY_META_KEY``), and can never set it.
+    """
     session = await db.get(ChatSession, session_id)
     session = await _owned_or_project_session(db, session, user_id, write=True)
     if session is None:
@@ -1779,6 +1789,10 @@ async def update_last_session_message(
     content = strip_nul(content) or ""
     if len(content.encode("utf-8")) > _MAX_MESSAGE_BYTES:
         content = content.encode("utf-8")[:_MAX_MESSAGE_BYTES].decode("utf-8", errors="ignore")
+    if not server_reply:
+        meta = {key: value for key, value in (meta or {}).items() if key != SERVER_REPLY_META_KEY} or None
+        if (last.content or "") != content and isinstance(last.meta, dict) and SERVER_REPLY_META_KEY in last.meta:
+            last.meta = {key: value for key, value in last.meta.items() if key != SERVER_REPLY_META_KEY}
     last.content = content
     if meta:
         merged = dict(last.meta) if isinstance(last.meta, dict) else {}

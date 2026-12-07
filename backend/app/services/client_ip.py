@@ -129,11 +129,40 @@ def trusted_proxy_networks(raw: str | None = None) -> list[ipaddress._BaseNetwor
     for network in parse_cidrs(LOOPBACK_CIDRS):
         if network not in networks:
             networks.append(network)
-    if getattr(settings, "trust_local_gateway_proxy", True):
+    if gateway_trust_mode() == "always":
         for network in local_gateway_networks():
             if network not in networks:
                 networks.append(network)
     return networks
+
+
+_TRUE = frozenset({"1", "true", "yes", "on"})
+_FALSE = frozenset({"0", "false", "no", "off", ""})
+
+
+def gateway_trust_mode() -> str:
+    """How far the container's default gateway is trusted to forward a client address.
+
+    ``never``: forwarded headers from the gateway are ignored.
+    ``edge``: only a request carrying the bundled TLS edge's secret counts as
+    forwarded; anything else reaching port 8080 through the gateway (Docker
+    Desktop, rootless Docker, the userland proxy) is taken at its own address.
+    ``always``: any request from the gateway - for a reverse proxy of your own
+    on the same host, which cannot send the edge's secret.
+
+    ``TRUST_LOCAL_GATEWAY_PROXY=auto`` (the default) is ``edge``. The older
+    ``true`` is ``always`` only while the bundled edge is off; once it is on,
+    the edge proves itself with the secret, so ``true`` means ``edge`` too.
+    """
+    from app.services.edge_proxy_secret import edge_enabled
+
+    raw = getattr(get_settings(), "trust_local_gateway_proxy", "auto")
+    value = ("true" if raw else "false") if isinstance(raw, bool) else str(raw).strip().lower()
+    if value in _FALSE:
+        return "never"
+    if value in _TRUE:
+        return "edge" if edge_enabled() else "always"
+    return "edge"
 
 
 def peer_ip(request: Request) -> str | None:
@@ -153,6 +182,21 @@ def resolve_client_ip(request: Request, *, trusted_cidrs: str | None = None) -> 
     if peer is None:
         return None
     trusted = trusted_proxy_networks(trusted_cidrs)
+    if not ip_in_networks(peer, trusted) and gateway_trust_mode() == "edge":
+        from app.services.edge_proxy_secret import (
+            edge_applied_state,
+            edge_enabled,
+            request_carries_edge_secret,
+        )
+
+        gateway = local_gateway_networks()
+        # While the edge has not yet applied a config that sends the secret (the
+        # first seconds after an upgrade or a change), its requests lack it; they
+        # are still taken as forwarded rather than attributing every HTTPS client
+        # to the gateway, which would lock administrators out of an allowlist.
+        transitioning = edge_enabled() and edge_applied_state() is None
+        if ip_in_networks(peer, gateway) and (transitioning or request_carries_edge_secret(request.headers)):
+            trusted = [*trusted, *gateway]
     if not ip_in_networks(peer, trusted):
         return str(peer)
 

@@ -48,7 +48,7 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.prompt_fences import wrap_untrusted
@@ -81,6 +81,12 @@ MODEL_BATCH = 25
 MODEL_PREVIEW_CHARS = 500
 MODEL_MAX_TOKENS = 1500
 MODEL_TIMEOUT_S = 60
+#: Detection model calls one person's mail may cause in a UTC day. Anyone outside can write to the
+#: person, and these calls are charged to no one's budget, so mail alone could otherwise drive the
+#: model's spend without limit. Past it, the rules decide for the rest of the day.
+MODEL_CALLS_PER_PERSON_PER_DAY = 96
+#: The operation (``usage_operations.operation_type``) of a detection call.
+MODEL_OPERATION = "mail_needs_action"
 #: ``request_logs.source`` and App of the detection model's calls.
 USAGE_SOURCE = "system_mail"
 USAGE_CLIENT_APP = "Exchange mail"
@@ -257,6 +263,20 @@ def parse_model_answer(text: str, count: int) -> list[tuple[int, str, str]]:
     return out
 
 
+async def model_calls_today(db: AsyncSession, user_id: int) -> int:
+    """How many detection model calls this person's mail caused since 00:00 UTC."""
+    from app.models.cost_accounting import UsageOperation
+
+    now = datetime.datetime.utcnow()
+    start = datetime.datetime(now.year, now.month, now.day)
+    stmt = select(func.count()).where(
+        UsageOperation.operation_type == MODEL_OPERATION,
+        UsageOperation.user_id == int(user_id),
+        UsageOperation.started_at >= start,
+    )
+    return int((await db.execute(stmt)).scalar_one() or 0)
+
+
 async def model_picks(
     db: AsyncSession,
     *,
@@ -276,6 +296,9 @@ async def model_picks(
     try:
         model_ref = f"model::{int(settings.detection_model)}"
     except ValueError:
+        return None
+    if await model_calls_today(db, int(user.id)) >= MODEL_CALLS_PER_PERSON_PER_DAY:
+        logger.info("Mail needs-action: today's detection calls for this person are used up; the rules decide")
         return None
     try:
         ai_model, api_key, base_url, provider_type = await resolve_model_and_key(db, model_ref)
@@ -325,7 +348,7 @@ async def model_picks(
             response=response,
             prompt=messages,
             completion=text,
-            operation_name="mail_needs_action",
+            operation_name=MODEL_OPERATION,
             client_app=USAGE_CLIENT_APP,
             budget_reservation_id=None,
             success=True,

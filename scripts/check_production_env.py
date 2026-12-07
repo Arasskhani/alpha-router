@@ -7,6 +7,7 @@ import sys
 
 from app.config import get_settings
 from app.main import _collect_production_insecurities, _tls_edge_enabled_from_disk
+from app.services.client_ip import gateway_trust_mode
 
 
 def main() -> int:
@@ -43,7 +44,7 @@ def main() -> int:
         tls_edge_enabled=_tls_edge_enabled_from_disk(),
         http_bind=settings.alpharouter_http_bind,
         trusted_proxy_cidrs=settings.trusted_proxy_cidrs,
-        trust_local_gateway_proxy=settings.trust_local_gateway_proxy,
+        trust_local_gateway_proxy=gateway_trust_mode() != "never",
         allow_insecure_saml=bool(getattr(settings, "allow_insecure_saml", False)),
     )
     if settings.environment.lower() != "production":

@@ -86,6 +86,23 @@ def test_broker_returns_artifacts_with_non_english_names() -> None:
     assert [item["name"] for item in artifacts] == ["گزارش-مدیریتی.pdf"]
 
 
+def _minimal_pptx_bytes() -> bytes:
+    from io import BytesIO
+
+    from pptx import Presentation
+
+    buf = BytesIO()
+    Presentation().save(buf)
+    return buf.getvalue()
+
+
+def test_broker_validates_pptx_artifacts() -> None:
+    pptx = _minimal_pptx_bytes()
+    item = _artifact_payload("deck.pptx", pptx, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    validated = broker._validated_artifacts([item])
+    assert validated[0]["name"] == "deck.pptx"
+
+
 def test_broker_validates_artifacts_before_returning_them() -> None:
     pdf = b"%PDF-1.4\n%%EOF"
     item = _artifact_payload("report.pdf", pdf, "application/pdf")

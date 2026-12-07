@@ -248,6 +248,11 @@ class _FakeRedis:
         self.store[key] = value
         return True
 
+    async def get(self, key):
+        if self.fail:
+            raise ConnectionError("redis down")
+        return self.store.get(key)
+
     async def delete(self, key):
         if self.fail:
             raise ConnectionError("redis down")

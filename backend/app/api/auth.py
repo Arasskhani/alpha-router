@@ -51,10 +51,12 @@ from app.services.saml_sp import (
 )
 from app.services.saml_state import (
     SamlStateUnavailable,
-    consume_authn_request,
     register_assertion,
     remember_authn_request,
+    take_authn_request,
 )
+from app.services.sso_binding import PAYLOAD_KEY as SSO_BROWSER_KEY
+from app.services.sso_binding import bind_browser, browser_digest, forget_browser, same_browser
 from app.services.session_cookie import clear_session_cookies, new_csrf_token, set_session_cookies
 from app.services.exchange_mail import session_features as mail_session_features
 from app.services.support_tickets import load_settings as load_ticket_settings
@@ -426,11 +428,13 @@ async def saml_login(request: Request, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"SAML login failed: {exc}") from exc
+    redirect = RedirectResponse(url)
+    browser = bind_browser(request, redirect)
     try:
-        await remember_authn_request(request_id)
+        await remember_authn_request(request_id, browser=browser)
     except SamlStateUnavailable as exc:
         raise HTTPException(status_code=503, detail="SAML login is temporarily unavailable") from exc
-    return RedirectResponse(url)
+    return redirect
 
 
 @router.post("/saml/acs")
@@ -451,7 +455,10 @@ async def saml_acs(
     #    against the signed assertion inside process_acs.
     in_response_to = peek_in_response_to(SAMLResponse)
     try:
-        solicited = await consume_authn_request(in_response_to)
+        # What /saml/login recorded with the request: the digest of the browser
+        # that started it. The IdP's form POST is cross-site, so the binding
+        # cookie is not sent here; it is checked at /sso/exchange instead.
+        solicited = await take_authn_request(in_response_to)
     except SamlStateUnavailable as exc:
         raise HTTPException(status_code=503, detail="SAML login is temporarily unavailable") from exc
     if not solicited:
@@ -506,6 +513,7 @@ async def saml_acs(
             "role": primary_role_slug(slugs),
             "username": user.username,
             "is_active": bool(user.is_active),
+            SSO_BROWSER_KEY: solicited if solicited and solicited != "1" else None,
         },
     )
     try:
@@ -570,7 +578,18 @@ async def _sso_exchange(
             request=request,
         )
         raise HTTPException(status_code=401, detail="Invalid or expired login code")
+    if not same_browser(payload, request):
+        # Login CSRF: a code issued to another browser (an attacker's own
+        # sign-in, its link sent to someone else). The code is spent either way.
+        await record_auth_event(
+            event_type="login_failed",
+            user=None,
+            reason_code="sso_code_other_browser",
+            request=request,
+        )
+        raise HTTPException(status_code=401, detail="Invalid or expired login code")
     set_session_cookies(response, access_token=payload["token"], request=request)
+    forget_browser(response)
     settings = get_settings()
     body_token = payload["token"] if settings.allow_legacy_bearer_auth else ""
     return TokenResponse(
@@ -593,7 +612,7 @@ async def saml_exchange(body: ExchangeRequest, response: Response, request: Requ
 
 
 @router.get("/oidc/login")
-async def oidc_login(db: AsyncSession = Depends(get_db)):
+async def oidc_login(request: Request, db: AsyncSession = Depends(get_db)):
     cfg = await get_provider_config(db, "oidc")
     if not cfg.get("enabled"):
         raise HTTPException(status_code=400, detail="OIDC is disabled")
@@ -609,6 +628,7 @@ async def oidc_login(db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail="OIDC login failed") from exc
     resp = RedirectResponse(url)
     resp.set_cookie(value=sign_state_cookie(params), **state_cookie_params())
+    bind_browser(request, resp)
     return resp
 
 
@@ -690,6 +710,9 @@ async def oidc_callback(
             "role": primary_role_slug(slugs),
             "username": user.username,
             "is_active": bool(user.is_active),
+            # The callback is a top-level GET from the IdP, so the Lax binding
+            # cookie /oidc/login set is sent here.
+            SSO_BROWSER_KEY: browser_digest(request),
         },
     )
     try:

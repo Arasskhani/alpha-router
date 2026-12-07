@@ -75,6 +75,13 @@ async def _run_persist_roundtrip() -> None:
         assert msgs[1]["role"] == "assistant"
         assert msgs[1]["content"] == "Hello"
         assert msgs[1].get("clientMessageId") == "a1"
+        # The answer the server wrote from the stream carries the server's mark.
+        from app.models.chat import ChatMessage
+        from app.services.chat_markers import SERVER_REPLY_META_KEY
+
+        rows = (await session.execute(select(ChatMessage).order_by(ChatMessage.sequence))).scalars().all()
+        assert rows[1].meta.get(SERVER_REPLY_META_KEY) is True
+        assert SERVER_REPLY_META_KEY not in (rows[0].meta or {})
 
 
 async def test_chat_completion_persister_roundtrip() -> None:

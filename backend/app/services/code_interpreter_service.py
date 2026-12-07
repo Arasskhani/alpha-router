@@ -21,6 +21,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.branding import PRODUCT_NAME
+from app.core.archive_safety import ArchiveSafetyError, validate_ooxml_archive
 from app.models.media import MediaAsset
 from app.sandbox.filenames import (
     MAX_FILENAME_BYTES,
@@ -55,6 +56,8 @@ MAX_CODE_ITERATIONS = 3
 MAX_ARTIFACTS = 5
 MAX_ARTIFACT_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_ARTIFACT_BYTES = 10 * 1024 * 1024
+MAX_WORKSPACE_BINARY_FILE_BYTES = MAX_ARTIFACT_BYTES
+_PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 _SPREADSHEET_EXTENSIONS = frozenset({".xls", ".xlsx", ".xlsm"})
 _MAX_WORKSPACE_STEM_CHARS = 100
 _ARTIFACT_MIME_BY_SUFFIX = {
@@ -63,6 +66,7 @@ _ARTIFACT_MIME_BY_SUFFIX = {
     ".json": "application/json",
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".pptx": _PPTX_MIME,
 }
 _ALLOWED_TEXT_SUFFIXES = frozenset(
     {
@@ -187,8 +191,12 @@ CODE_INTERPRETER_SYSTEM = (
     "Read inputs by plain filename in the current directory (pd.read_csv('data.csv')) and write outputs by "
     "plain filename (open('report.pdf','wb'), df.to_csv('summary.csv', index=False)); do not build absolute paths "
     "and do not check whether a file exists. "
-    "When the user asks for downloadable output, save new .pdf, .csv, .json, .txt, or .md files "
+    "When the user asks for downloadable output, save new .pdf, .pptx, .csv, .json, .txt, or .md files "
     "in the current working directory. The platform collects valid files and supplies download URLs. "
+    "For PowerPoint, use python-pptx: from pptx import Presentation; prs = Presentation() or "
+    "Presentation('existing.pptx'); add slides; then prs.save('name.pptx'). "
+    "Legacy .ppt files are not supported. RTL/Persian slide typography is more limited than ReportLab "
+    "PDFs with DejaVuSans — prefer PDF for complex RTL layouts. "
     "Output filenames may be written in any language, so a Persian or Arabic name such as "
     "'گزارش-مدیریتی.pdf' is accepted and downloadable — never rename a file to English and never "
     "tell the user that a non-English filename was rejected. Only avoid path separators, a leading "
@@ -210,6 +218,7 @@ CODE_INTERPRETER_NUDGE = (
     "requested analysis or calculation now. "
     "If workspace files are listed below, read them from the current working directory. "
     "Spreadsheet data is provided as CSV — use pd.read_csv(filename). "
+    "PowerPoint attachments are available as .pptx bytes (and optional *.slides.txt summaries). "
     "Do not reply with only prose until after you emit runnable code."
 )
 
@@ -259,9 +268,15 @@ def code_interpreter_workspace_message(
             lines.append(f"- {name} ({size} bytes) (binary)")
         else:
             lines.append(f"- {name} ({size} bytes)")
+    has_pptx = any(name.casefold().endswith(".pptx") and isinstance(workspace_files[name], bytes) for name in workspace_files)
     if has_binary:
         lines.append(
             "Files marked (binary) are the original uploaded bytes: open them in binary mode (open(name, 'rb'))."
+        )
+    if has_pptx:
+        lines.append(
+            "For .pptx files use python-pptx: Presentation('name.pptx'), edit slides, then prs.save('name.pptx'). "
+            "Optional *.slides.txt files are text summaries only — do not open them as presentations."
         )
     lines.append("Example: df = pd.read_csv('filename.csv'); print(df.head()); print(df.describe()).")
     if notes:
@@ -483,6 +498,21 @@ def _iter_chat_attachments(messages: list[dict]) -> Iterator[dict]:
                 yield att
 
 
+def _is_pptx_attachment(att: dict) -> bool:
+    if att.get("kind") not in ("document", "file"):
+        return False
+    name = str(att.get("name") or "").casefold()
+    if name.endswith(".pptx"):
+        return True
+    mime = att.get("mime_type") or att.get("mime")
+    return isinstance(mime, str) and mime == _PPTX_MIME
+
+
+def _pptx_slides_sidecar_name(stem: str, *, used: set[str]) -> str:
+    """Stable UTF-8 sidecar for extracted slide text beside a .pptx binary."""
+    return sanitize_workspace_filename(f"{stem}.slides.txt", used=used, binary=False)
+
+
 def _is_binary_attachment(att: dict) -> bool:
     """A document/file whose extraction yielded no text to put in the prompt.
 
@@ -534,6 +564,100 @@ async def _read_attachment_bytes(
     return None
 
 
+async def hydrate_pptx_workspace_files(  # noqa: C901 -- one limit check per skip reason
+    db: AsyncSession,
+    *,
+    user: User,
+    messages: list[dict],
+    files: WorkspaceFiles,
+    max_files: int,
+    max_total_bytes: int,
+    max_file_bytes: int = MAX_WORKSPACE_BINARY_FILE_BYTES,
+    max_text_file_bytes: int = MAX_WORKSPACE_FILE_BYTES,
+) -> tuple[WorkspaceFiles, list[str]]:
+    """Place editable .pptx bytes in the workspace (replacing extracted text under the same name)."""
+    result: WorkspaceFiles = dict(files)
+    used_names = set(result)
+    total_bytes = sum(workspace_content_size(content) for content in result.values())
+    notes: list[str] = []
+
+    for att in _iter_chat_attachments(messages):
+        if not _is_pptx_attachment(att):
+            continue
+        url = att.get("url")
+        if not isinstance(url, str) or not (_PERSONAL_MEDIA_URL_RE.match(url) or _PROJECT_MEDIA_URL_RE.match(url)):
+            continue
+        raw_name = str(att.get("name") or "presentation.pptx")
+        safe = sanitize_workspace_filename(raw_name, used=set(), binary=True)
+        if not safe:
+            continue
+        if safe in result and isinstance(result[safe], str):
+            removed_size = workspace_content_size(result[safe])
+            del result[safe]
+            total_bytes -= removed_size
+            used_names.discard(safe)
+
+        if len(result) + 1 > max_files:
+            notes.append(f"{raw_name} was not copied into the workspace: the workspace is limited to {max_files} files.")
+            continue
+        declared = att.get("size_bytes")
+        declared_size = declared if isinstance(declared, int) and not isinstance(declared, bool) else None
+        if declared_size is not None and declared_size > max_file_bytes:
+            notes.append(
+                f"{raw_name} ({format_size(declared_size)}) was not copied into the workspace: "
+                f"the per-file limit is {format_size(max_file_bytes)}."
+            )
+            continue
+        blob = await _read_attachment_bytes(db, user=user, url=url)
+        if blob is None:
+            notes.append(f"{raw_name} was not copied into the workspace: it is not available to your account.")
+            continue
+        size = len(blob)
+        if size > max_file_bytes:
+            notes.append(
+                f"{raw_name} ({format_size(size)}) was not copied into the workspace: "
+                f"the per-file limit is {format_size(max_file_bytes)}."
+            )
+            continue
+        if total_bytes + size > max_total_bytes:
+            notes.append(
+                f"{raw_name} ({format_size(size)}) was not copied into the workspace: "
+                f"it would exceed the {format_size(max_total_bytes)} total workspace limit."
+            )
+            continue
+        try:
+            validate_ooxml_archive(blob, ".pptx")
+        except ArchiveSafetyError:
+            notes.append(f"{raw_name} was not copied into the workspace: the file failed Office safety checks.")
+            continue
+        safe = sanitize_workspace_filename(raw_name, used=used_names, binary=True)
+        if safe in result and result[safe] == blob:
+            continue
+        result[safe] = blob
+        used_names.add(safe)
+        total_bytes += size
+
+        extracted = att.get("text")
+        if isinstance(extracted, str) and extracted.strip():
+            stem = Path(safe).stem
+            sidecar = _pptx_slides_sidecar_name(stem, used=used_names)
+            encoded = extracted.encode("utf-8")
+            if (
+                len(result) + 1 <= max_files
+                and len(encoded) <= max_text_file_bytes
+                and total_bytes + len(encoded) <= max_total_bytes
+            ):
+                result[sidecar] = extracted
+                used_names.add(sidecar)
+                total_bytes += len(encoded)
+            else:
+                notes.append(
+                    f"{sidecar} (extracted slide text) was not copied into the workspace: "
+                    "the workspace file or total size limit was reached."
+                )
+    return result, notes
+
+
 async def hydrate_binary_workspace_files(  # noqa: C901 -- one limit check per skip reason
     db: AsyncSession,
     *,
@@ -542,7 +666,7 @@ async def hydrate_binary_workspace_files(  # noqa: C901 -- one limit check per s
     files: WorkspaceFiles,
     max_files: int,
     max_total_bytes: int,
-    max_file_bytes: int = MAX_WORKSPACE_FILE_BYTES,
+    max_file_bytes: int = MAX_WORKSPACE_BINARY_FILE_BYTES,
 ) -> tuple[WorkspaceFiles, list[str]]:
     """Add the bytes of text-less attachments to a text workspace.
 
@@ -563,6 +687,8 @@ async def hydrate_binary_workspace_files(  # noqa: C901 -- one limit check per s
     notes: list[str] = []
 
     for att in _iter_chat_attachments(messages):
+        if _is_pptx_attachment(att):
+            continue
         if not _is_binary_attachment(att):
             continue
         url = att.get("url")
@@ -633,6 +759,12 @@ def _validate_artifact_content(name: str, content: bytes) -> None:
     if suffix == ".pdf":
         if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-2048:]:
             raise ValueError("Invalid PDF artifact")
+        return
+    if suffix == ".pptx":
+        try:
+            validate_ooxml_archive(content, ".pptx")
+        except ArchiveSafetyError as exc:
+            raise ValueError("Invalid PPTX artifact") from exc
         return
     try:
         text = content.decode("utf-8")
@@ -801,7 +933,11 @@ _PRELUDE = (
     "    from reportlab.pdfbase.ttfonts import TTFont as _AlphaTTFont\n"
     "    _alpha_pdfmetrics.registerFont(_AlphaTTFont(ALPHA_DEJAVU_FONT, ALPHA_DEJAVU_FONT_PATH))\n"
     "except Exception:\n"
-    "    pass\n\n"
+    "    pass\n"
+    "try:\n"
+    "    from pptx import Presentation as _alpha_Presentation\n"
+    "except ImportError:\n"
+    "    _alpha_Presentation = None\n\n"
 )
 
 

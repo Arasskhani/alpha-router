@@ -261,9 +261,11 @@ TLS edge on port 443 (or another port). After HTTPS is confirmed, set
 
 The bundled edge (`alpha-router-edge`) runs on the host network and reaches the
 app through its published port, so Docker rewrites the source address to the
-bridge gateway. `TRUST_LOCAL_GATEWAY_PROXY=true` (the default) trusts exactly
-that one address, which is what lets `X-Forwarded-For` from the edge be honoured
-while traffic routed in from outside keeps its real source address. Add
+bridge gateway. The edge also sends a secret it shares with the app, and with
+`TRUST_LOCAL_GATEWAY_PROXY=auto` (the default) only requests carrying it are
+taken as forwarded, so `X-Forwarded-For` from the edge is honoured while a client
+that reaches port 8080 directly cannot forge one. Once HTTPS is on, such a
+client is redirected to HTTPS (`HTTP_DIRECT_ACCESS=redirect`, the default). Add
 `TRUSTED_PROXY_CIDRS` entries only for an external reverse proxy, and confirm the
 detected address in **Admin → Security → Security Settings → Admin IP
 Restrictions** before switching the allowlist to enforce.

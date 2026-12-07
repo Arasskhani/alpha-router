@@ -849,7 +849,9 @@ export const userManualSections: DocSection[] = [
               <td>
                 Runs Python in an isolated sandbox for calculation / data tasks. The model must emit a fenced{" "}
                 <code>python</code> code block for anything to execute. Spreadsheet attachments reach the sandbox as CSV
-                (use Code interpreter outside Private mode for Excel). Valid PDF, CSV, JSON, text, and Markdown outputs
+                (use Code interpreter outside Private mode for Excel). Uploaded <code>.pptx</code> files are available
+                as editable presentations in the sandbox (with an optional slide-text summary). Valid PDF, PowerPoint,
+                CSV, JSON, text, and Markdown outputs
                 are saved to your Media library and shown as authenticated download links in Chat, including files named
                 in Persian or any other language. Generated files are
                 not persisted in Private mode. Extra budget hold may apply while the tool is on. While the tool is on,
@@ -1261,6 +1263,11 @@ export const userManualSections: DocSection[] = [
             page is answered <strong>without your memory, work profile or project context</strong>, nothing is
             learned from it, and later turns of that chat are treated the same way. In the web app such answers are
             labelled <em>From a page on …</em>, and their images are shown as links, never loaded.
+          </li>
+          <li>
+            In every answer, an image from another site is shown as a link you can open, not loaded on its own:
+            the model chooses that address, and a page, a document or a file it read could ask for one that carries
+            your conversation away. Images stored in Alpharouter are shown as usual.
           </li>
         </ul>
         <h3>More</h3>

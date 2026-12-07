@@ -22,6 +22,7 @@ type MemorySettings = {
   extract_min_new_messages: number;
   extract_max_tokens: number;
   extract_monthly_budget_usd: number;
+  extract_person_monthly_budget_usd: number;
   max_per_user: number;
   inject_max_items: number;
   inject_max_chars: number;
@@ -651,6 +652,20 @@ export default function MemoryAdmin() {
                 min={0}
                 disabled={readOnly}
                 onChange={(n) => patch({ extract_monthly_budget_usd: n })}
+              />
+            </FieldRow>
+            <FieldRow
+              title="Monthly extraction budget per person"
+              hint="US dollars, for each person's own chats. A person can cause this spend on their own (a large chat import, a long chat) and is never charged for it; past it, their chats are learned from no further until the 1st. 0 means no limit."
+            >
+              <NumberInput
+                id="memory-extract-person-budget"
+                label="Monthly extraction budget per person"
+                value={settings.extract_person_monthly_budget_usd}
+                step="0.5"
+                min={0}
+                disabled={readOnly}
+                onChange={(n) => patch({ extract_person_monthly_budget_usd: n })}
               />
             </FieldRow>
           </div>

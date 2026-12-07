@@ -20,7 +20,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.branding import PRODUCT_NAME
-from app.core.archive_safety import ArchiveSafetyError, validate_ooxml_archive
 from app.sandbox.contracts import (
     CapacityStatus,
     ErrorCode,
@@ -35,6 +34,7 @@ from app.sandbox.contracts import (
     is_terminal,
 )
 from app.sandbox.filenames import is_safe_filename
+from app.sandbox.pptx_artifact import PptxArtifactError, validate_pptx_artifact
 
 
 def _int_env(name: str, default: int, *, minimum: int = 1) -> int:
@@ -223,8 +223,8 @@ def _validate_artifact_content(name: str, content: bytes) -> None:
         return
     if suffix == ".pptx":
         try:
-            validate_ooxml_archive(content, ".pptx")
-        except ArchiveSafetyError as exc:
+            validate_pptx_artifact(content)
+        except PptxArtifactError as exc:
             raise ValueError("Invalid PPTX artifact") from exc
         return
     try:

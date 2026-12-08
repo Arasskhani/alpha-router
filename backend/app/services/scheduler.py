@@ -383,6 +383,20 @@ async def job_extension_session_cleanup():
             logger.exception("Extension connection cleanup failed")
 
 
+async def job_desktop_session_cleanup():
+    """Delete desktop connections that ended more than 90 days ago."""
+    async with AsyncSessionLocal() as db:
+        from app.services.desktop_tokens import purge_ended_sessions
+
+        try:
+            deleted = await purge_ended_sessions(db)
+            if deleted:
+                logger.info("Desktop connections: %s ended more than 90 days ago deleted", deleted)
+        except Exception:
+            await db.rollback()
+            logger.exception("Desktop connection cleanup failed")
+
+
 async def job_guardrail_event_retention():
     """Delete Guardrails events past the window the administrator set; recorded in the governance chain."""
     async with AsyncSessionLocal() as db:
@@ -825,6 +839,14 @@ def start_scheduler():
         minute=40,
         timezone=get_server_timezone(),
         id="extension_session_cleanup",
+    )
+    scheduler.add_job(
+        job_desktop_session_cleanup,
+        "cron",
+        hour=4,
+        minute=42,
+        timezone=get_server_timezone(),
+        id="desktop_session_cleanup",
     )
     # After the admin log pass, and out of hours: this is the biggest table in
     # the product and the first run on an installation that has never had

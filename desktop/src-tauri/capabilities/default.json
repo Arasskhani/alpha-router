@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "default",
+  "description": "Default desktop capability",
+  "windows": ["main", "dot"],
+  "permissions": [
+    "core:default",
+    "shell:allow-open",
+    "dialog:default",
+    "allow-desktop-bridge",
+    "allow-desktop-local"
+  ]
+}

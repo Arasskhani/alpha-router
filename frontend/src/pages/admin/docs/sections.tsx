@@ -1376,7 +1376,9 @@ export const docSections: DocSection[] = [
             </tr>
             <tr>
               <td>Chat experience</td>
-              <td>Chat Tools, Code Interpreter, Browser Extension, Feature Access, Memory</td>
+              <td>
+                Chat Tools, Code Interpreter, Browser Extension, <strong>Desktop App</strong>, Feature Access, Memory
+              </td>
             </tr>
             <tr>
               <td>People &amp; access</td>
@@ -2418,7 +2420,10 @@ export const docSections: DocSection[] = [
           this setting before looking at their role:{" "}
           <code>docker compose exec alpha-router printenv AGENTS_PLATFORM_ENABLED</code>. Changing it in{" "}
           <code>.env</code> and restarting the application containers is enough — no rebuild — and the operator
-          needs to reload the page so the session is read again.
+          needs to reload the page so the session is read again. After an upgrade, <code>upgrade.sh</code> adds new
+          keys from <code>.env.example</code> but does <strong>not</strong> overwrite values already in{" "}
+          <code>.env</code>, so a host that once set <code>AGENTS_PLATFORM_ENABLED=false</code> for a lab stays off until
+          you set it back to <code>true</code> explicitly.
         </Warn>
       </>
     ),
@@ -2765,6 +2770,45 @@ export const docSections: DocSection[] = [
           and engine id included, never its key); the fallback switch is audited as{" "}
           <code>web_search_settings_updated</code>.
         </p>
+        <h3>Local SearXNG (optional Compose profile)</h3>
+        <p>
+          SearXNG is a self-hosted metasearch engine. Alpharouter does not start it by default; you opt in with the{" "}
+          <code>searxng</code> Compose profile, then register <code>http://searxng:8080</code> as a Web search
+          connection. Use this on trusted local or LAN hosts only unless you expose SearXNG through your own HTTPS edge.
+        </p>
+        <ol>
+          <li>
+            In the install directory <code>.env</code>, set <code>ALLOW_SSRF_PRIVATE_RANGES=true</code> so the app may
+            call a private Docker URL (leave <code>false</code> on a public multi-tenant host unless you understand the
+            SSRF trade-off). Optional: <code>SEARXNG_PORT=8888</code> for the host port.
+          </li>
+          <li>
+            Start SearXNG: <code>docker compose --profile searxng up -d searxng</code>
+          </li>
+          <li>
+            Restart the app container so it reads <code>.env</code>:{" "}
+            <code>docker compose up -d alpha-router</code>
+          </li>
+          <li>
+            Smoke-test JSON from the host:{" "}
+            <code>curl -sS &quot;http://127.0.0.1:8888/search?q=test&amp;format=json&quot; | head -c 400</code>
+          </li>
+          <li>
+            Register the connection — either run the idempotent seed from the repo root:{" "}
+            <code>docker compose exec -T alpha-router python &lt; backend/scripts/seed_local_searxng_connection.py</code>
+            , or in this tab add <strong>SearXNG (self-hosted)</strong> with address{" "}
+            <code>http://searxng:8080</code> and run <strong>Test</strong>.
+          </li>
+          <li>
+            Turn off <strong>DuckDuckGo fallback</strong> if you want searches to use only your connections; grant{" "}
+            <strong>Web search</strong> in <a href="#admin-chat-tools">Chat Tools</a> for the users who need it.
+          </li>
+        </ol>
+        <Note>
+          If <strong>SearXNG (self-hosted)</strong> does not appear in the add-connection list, the UI bundle is from an
+          older release — run <code>./scripts/upgrade.sh --prod</code> (or pull a current registry image) and hard-refresh
+          the browser.
+        </Note>
       </>
     ),
   },
@@ -3064,10 +3108,10 @@ export const docSections: DocSection[] = [
       <>
         <h2>Chat Tools</h2>
         <p>
-          Path: <code>/admin/chat-tools</code>. Each tool the chat composer can offer — web search, web fetch, image,
+          Path: <code>/admin/chat-tools</code>.           Each tool the chat composer can offer — web search, web fetch, image,
           video and speech generation, voice messages, Code Interpreter, Private Mode — and the browser extension and
-          its agent (see <a href="#admin-browser-extension">Browser extension</a>), and who in the organization may
-          use each.
+          its agent (see <a href="#admin-browser-extension">Browser extension</a>), the Windows desktop app (see{" "}
+          <a href="#admin-desktop-app">Desktop app</a>), and who in the organization may use each.
         </p>
         <h3>How access is decided</h3>
         <ul>
@@ -3577,6 +3621,94 @@ export const docSections: DocSection[] = [
           </li>
           <li>The agent runs in the side panel: closing the panel ends the run.</li>
         </ul>
+      </>
+    ),
+  },
+  {
+    id: "admin-desktop-app",
+    title: "Desktop app",
+    group: "Chat experience",
+    content: (
+      <>
+        <h2>Windows desktop app</h2>
+        <p>
+          Path: <code>/admin/desktop-agent</code>, under <strong>Chat experience</strong>. The Windows client is a
+          separate install (Tauri) that loads your Alpharouter server in a simplified shell: <strong>Chat</strong> and{" "}
+          <strong>Call</strong> in the side navigation, no full web admin panel inside the app, and a first-run wizard
+          for server URL plus a local folder where code blocks can be saved. Each installation connects with its own
+          session; people manage connected PCs from <strong>Settings → Desktop</strong> in the web UI.
+        </p>
+        <h3>Who may use it</h3>
+        <p>
+          Three entries in <a href="#admin-chat-tools">Chat Tools</a>, with the usual access editor:
+        </p>
+        <ul>
+          <li>
+            <strong>Desktop app</strong> — sign in through the Windows client and use Chat / Call. Open by default.
+          </li>
+          <li>
+            <strong>Desktop agent</strong> — automated actions on the person&apos;s PC from the desktop agent. Nobody has
+            it until you grant it, and it requires Desktop app.
+          </li>
+          <li>
+            <strong>Desktop control</strong> — full mouse, keyboard and screen control from the desktop agent. Nobody has
+            it until you grant it; it requires Desktop agent and the <strong>Full control</strong> setting below.
+          </li>
+        </ul>
+        <h3>Settings on this page</h3>
+        <DocsTable>
+          <thead>
+            <tr>
+              <th>Setting</th>
+              <th>What it decides</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Enable desktop app</td>
+              <td>Master switch: when off, new connections are refused.</td>
+            </tr>
+            <tr>
+              <td>Full control</td>
+              <td>Whether Desktop control is technically allowed for users you grant it to.</td>
+            </tr>
+            <tr>
+              <td>Workspace roots</td>
+              <td>Allowed base directories on the PC for agent file access (when the agent is in use).</td>
+            </tr>
+            <tr>
+              <td>Agent limits</td>
+              <td>Default mode, max steps, max minutes, models, screenshot behaviour, and minimum app version.</td>
+            </tr>
+          </tbody>
+        </DocsTable>
+        <p>
+          <strong>Disconnect all desktops</strong> signs every connected Windows installation out until people connect
+          again — use it when tokens may have leaked, not as a pause (use Chat Tools for access).
+        </p>
+        <h3>What end users see</h3>
+        <ul>
+          <li>
+            <strong>Chat</strong> — the same server-side chat as the web, with voice-to-text in the composer and a{" "}
+            <strong>Save</strong> action on code blocks that writes into the workspace folder they chose at setup.
+          </li>
+          <li>
+            <strong>Call</strong> — a dedicated voice conversation page: listen → model reply → spoken answer in the
+            language detected from the person&apos;s speech, with mute mic, mute speaker and end-call controls. They may{" "}
+            <strong>Summarize to chat</strong> when finished to post a bullet summary into Chat.
+          </li>
+          <li>
+            <strong>Settings → Desktop</strong> (in the app) — change server URL or workspace folder without reinstalling.
+          </li>
+          <li>
+            The <strong>☰</strong> button above the chat history opens the flyout menu (Chat / Call). Administration
+            stays in the browser for accounts that have it.
+          </li>
+        </ul>
+        <Note>
+          Persian and other voices depend on the speech voices installed on Windows. If spoken replies are wrong or
+          silent, install the matching language pack / speech voice on the PC.
+        </Note>
       </>
     ),
   },
@@ -4166,10 +4298,11 @@ export const docSections: DocSection[] = [
         </ul>
         <h3>Budget warnings</h3>
         <p>
-          Users are notified in the app once at <strong>70%</strong> and once at <strong>90%</strong> of their
-          resolved monthly budget, so a refused request is no longer the first sign that the money has run out.
-          The thresholds are fixed platform-wide and the percentage uses{" "}
-          <em>used + reserved</em> — the same figure enforcement and the user&apos;s profile menu use.
+          Users see a blocking in-app modal once at <strong>25%</strong>, <strong>50%</strong>, <strong>75%</strong>,
+          and <strong>90%</strong> of their resolved monthly budget (dismissed only with Acknowledge), so a refused
+          request is no longer the first sign that the money has run out. The thresholds are fixed platform-wide and
+          the percentage uses <em>used + reserved</em> — the same figure enforcement and the user&apos;s profile menu
+          use.
         </p>
         <ul>
           <li>
@@ -5354,6 +5487,11 @@ Set-Mailbox finance@corp.example -GrantSendOnBehalfTo @{Add="s.karimi"}`}</Code>
             Support: tickets to the administrators, with screenshots, answered in <a href="#admin-tickets">Tickets</a>.
           </li>
           <li>Settings: theme, font, voice language, chat import/export, password/2FA.</li>
+          <li>
+            Optional <strong>Windows desktop app</strong>: Chat, voice <strong>Call</strong>, workspace code saves — see{" "}
+            <a href="#admin-desktop-app">Desktop app</a> and the User Manual section{" "}
+            <a href="/app/manual#desktop-install">Install &amp; connect (Windows)</a>.
+          </li>
         </ul>
       </>
     ),
@@ -5369,7 +5507,9 @@ Set-Mailbox finance@corp.example -GrantSendOnBehalfTo @{Add="s.karimi"}`}</Code>
         <p>
           Users can install Alpharouter on Android, iPhone and iPad (and from Chrome or Edge on a desktop). The installed
           app is the same web UI, opened full screen from its own icon; the API, the <code>/v1</code> gateway, uploads,
-          streaming and media work exactly as in a browser. The User Manual explains installing to end users.
+          streaming and media work exactly as in a browser. The User Manual explains installing to end users. The separate{" "}
+          <strong>Windows desktop client</strong> (Tauri) is not a PWA: it is a Chat/Call shell documented under{" "}
+          <a href="#admin-desktop-app">Desktop app</a>.
         </p>
         <h3>Requirements</h3>
         <ul>

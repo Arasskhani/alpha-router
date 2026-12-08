@@ -13,6 +13,15 @@ from app.database import get_db
 from app.models.user import User
 from app.services.client_ip import resolve_client_ip
 from app.services.extension_access import extension_permitted, refusal_message
+from app.services.desktop_access import desktop_permitted as desktop_client_permitted
+from app.services.desktop_access import refusal_message as desktop_refusal_message
+from app.services.desktop_tokens import (
+    DesktopTokenError,
+    authenticate as authenticate_desktop,
+    is_desktop_access_token,
+    needs_touch as desktop_needs_touch,
+    schedule_touch as desktop_schedule_touch,
+)
 from app.services.extension_tokens import (
     ExtensionTokenError,
     is_extension_access_token,
@@ -57,6 +66,26 @@ EXTENSION_UNGATED: frozenset[tuple[str, str]] = frozenset(
     {("GET", "/api/extension/me"), ("POST", "/api/extension/revoke")}
 )
 
+DESKTOP_SCOPE: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", "/api/chat/models"),
+        ("POST", "/api/chat/completions"),
+        ("POST", "/api/chat/session-title"),
+        ("POST", "/api/chat/attachments/process"),
+        ("POST", "/api/user/chats/sessions"),
+        ("PATCH", "/api/user/chats/sessions/{session_id}"),
+        ("POST", "/api/user/chat-sessions/{session_id}/cancel-stream"),
+        ("GET", "/api/desktop/me"),
+        ("POST", "/api/desktop/revoke"),
+        ("POST", "/api/desktop/events"),
+        ("POST", "/api/desktop/review-action"),
+        ("POST", "/api/desktop/runs"),
+    }
+)
+DESKTOP_UNGATED: frozenset[tuple[str, str]] = frozenset(
+    {("GET", "/api/desktop/me"), ("POST", "/api/desktop/revoke")}
+)
+
 
 def _extension_refusal(status_code: int, code: str, message: str) -> HTTPException:
     headers = {"WWW-Authenticate": 'Bearer error="invalid_token"'} if status_code == 401 else None
@@ -67,6 +96,32 @@ def _route_key(request: Request) -> tuple[str, str] | None:
     """The matched route's method and template; None when routing did not say (then nothing is allowed)."""
     path = getattr(request.scope.get("route"), "path", None)
     return (request.method.upper(), path) if isinstance(path, str) and path else None
+
+
+def _device_refusal(status_code: int, code: str, message: str, *, label: str) -> HTTPException:
+    headers = {"WWW-Authenticate": 'Bearer error="invalid_token"'} if status_code == 401 else None
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message}, headers=headers)
+
+
+async def _desktop_user(request: Request, token: str, db: AsyncSession) -> User:
+    try:
+        found = await authenticate_desktop(db, token)
+    except DesktopTokenError as exc:
+        raise _device_refusal(401, exc.code, exc.message, label="desktop") from None
+    key = _route_key(request)
+    if key is None or key not in DESKTOP_SCOPE:
+        raise _device_refusal(403, "desktop_scope", "The desktop app cannot use this endpoint.", label="desktop")
+    user = found.user
+    if key not in DESKTOP_UNGATED:
+        if not user.is_active:
+            raise _device_refusal(403, "account_disabled", "Your account is disabled.", label="desktop")
+        if not await desktop_client_permitted(db, user):
+            raise _device_refusal(403, "desktop_not_permitted", await desktop_refusal_message(db), label="desktop")
+    session_id = str(found.session.id)
+    request.state.desktop_session_id = session_id
+    if desktop_needs_touch(found.session):
+        desktop_schedule_touch(session_id, ip=resolve_client_ip(request))
+    return user
 
 
 async def _extension_user(request: Request, token: str, db: AsyncSession) -> User:
@@ -103,6 +158,8 @@ async def get_current_user(
     takes its own path, whatever the cookie and legacy-bearer settings: it is
     never a JWT, and it is good only for ``EXTENSION_SCOPE``.
     """
+    if creds is not None and is_desktop_access_token(creds.credentials):
+        return await _desktop_user(request, creds.credentials, db)
     if creds is not None and is_extension_access_token(creds.credentials):
         return await _extension_user(request, creds.credentials, db)
     settings = get_settings()

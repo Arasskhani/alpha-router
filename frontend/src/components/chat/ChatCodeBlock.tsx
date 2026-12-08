@@ -2,6 +2,8 @@ import { memo, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
 import { copyTextToClipboard } from "../../lib/clipboard";
+import { isDesktopShell } from "../../lib/desktopApp";
+import { bridgeErrorText, saveCodeToWorkspace, suggestedCodeFilename } from "../../lib/desktopBridge";
 
 hljs.registerLanguage("python", python);
 hljs.registerLanguage("py", python);
@@ -126,21 +128,27 @@ function ChevronDownIcon() {
 type CodeBlockToolbarProps = {
   expanded: boolean;
   copied: boolean;
+  saved: boolean;
+  showSave: boolean;
   langLabel: string;
   position?: "top" | "bottom";
   showExpand: boolean;
   onToggleExpand: () => void;
   onCopy: () => void;
+  onSave: () => void;
 };
 
 function CodeBlockToolbar({
   expanded,
   copied,
+  saved,
+  showSave,
   langLabel,
   position = "top",
   showExpand,
   onToggleExpand,
   onCopy,
+  onSave,
 }: CodeBlockToolbarProps) {
   return (
     <div
@@ -160,6 +168,11 @@ function CodeBlockToolbar({
             {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
           </button>
         ) : null}
+        {showSave ? (
+          <button type="button" className="alpha-router-code-block__action" onClick={onSave}>
+            {saved ? "Saved" : "Save"}
+          </button>
+        ) : null}
         <button type="button" className="alpha-router-code-block__action alpha-router-code-block__action--copy" onClick={() => void onCopy()}>
           {copied ? "Copied" : "Copy"}
         </button>
@@ -171,6 +184,9 @@ function CodeBlockToolbar({
 function ChatCodeBlockInner({ code, language, variant = "code", deferHighlight = false }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const showSave = variant !== "output" && isDesktopShell();
   const lang = useMemo(() => normalizeLanguage(language), [language]);
   const stateKey = useMemo(
     () => codeBlockExpandStateKey(code, lang, variant),
@@ -216,6 +232,21 @@ function ChatCodeBlockInner({ code, language, variant = "code", deferHighlight =
     });
   }
 
+  async function onSave() {
+    if (!code) return;
+    const suggested = suggestedCodeFilename(lang);
+    const named = window.prompt("Save to workspace as", suggested);
+    if (named == null) return;
+    setSaveError("");
+    try {
+      await saveCodeToWorkspace(named, code);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1400);
+    } catch (err) {
+      setSaveError(bridgeErrorText(err));
+    }
+  }
+
   async function onCopy() {
     if (!code) return;
     let ok = false;
@@ -246,10 +277,13 @@ function ChatCodeBlockInner({ code, language, variant = "code", deferHighlight =
       <CodeBlockToolbar
         expanded={expanded}
         copied={copied}
+        saved={saved}
+        showSave={showSave}
         langLabel={label}
         showExpand={canCollapse}
         onToggleExpand={toggleExpanded}
         onCopy={onCopy}
+        onSave={() => void onSave()}
       />
       <div className="alpha-router-code-block__body">
         <pre className="alpha-router-code-block__pre" dir="ltr">
@@ -270,13 +304,17 @@ function ChatCodeBlockInner({ code, language, variant = "code", deferHighlight =
         <CodeBlockToolbar
           expanded={expanded}
           copied={copied}
+          saved={saved}
+          showSave={showSave}
           langLabel={label}
           position="bottom"
           showExpand
           onToggleExpand={toggleExpanded}
           onCopy={onCopy}
+          onSave={() => void onSave()}
         />
       ) : null}
+      {saveError ? <p className="alpha-router-code-block__save-error">{saveError}</p> : null}
     </div>
   );
 }

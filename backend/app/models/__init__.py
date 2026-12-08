@@ -62,6 +62,7 @@ from app.models.evaluation import (
     EvaluationResult,
     EvaluationRun,
 )
+from app.models.desktop import DesktopEvent, DesktopSession
 from app.models.extension import ExtensionEvent, ExtensionSession
 from app.models.feature_access import FeatureAccessRule
 from app.models.governance import GovernanceAuditEvent

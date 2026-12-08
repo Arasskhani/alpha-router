@@ -43,11 +43,15 @@ from app.services.budget_service import resolve_monthly_budget
 
 logger = logging.getLogger("alpha_router.budget_notice")
 
-#: Percentages at which the user is told, highest first. Deliberately constants
-#: rather than settings: two well-chosen thresholds that behave identically for
-#: everyone are easier to reason about than a knob nobody turns. Making them
-#: per-plan later means replacing this tuple with a lookup and nothing else.
-BUDGET_NOTICE_THRESHOLDS: tuple[int, ...] = (90, 70)
+#: Percent of monthly budget *used* at which the user is told, highest first.
+#: ``level`` in the API is one of these values (25 → ~75% remaining, green;
+#: 50 → orange; 75 → yellow; 90 → ~10% remaining, red). Deliberately constants
+#: rather than settings: four fixed thresholds that behave identically for
+#: everyone are easier to reason about than a knob nobody turns.
+BUDGET_NOTICE_THRESHOLDS: tuple[int, ...] = (90, 75, 50, 25)
+
+#: Legacy ``budget_notice_level`` values from the old two-threshold product.
+_LEGACY_NOTICE_LEVEL_70 = 70
 
 #: Nothing has been shown.
 NOTICE_LEVEL_NONE = 0
@@ -73,14 +77,29 @@ def notice_level_for(budget: float, usage: float) -> int:
     return NOTICE_LEVEL_NONE
 
 
+def _tone_for_level(level: int) -> str:
+    """Client hint for progress-bar colour (used-percent thresholds)."""
+    return {25: "ok", 50: "warning", 75: "caution", 90: "danger"}.get(int(level), "neutral")
+
+
+def _normalize_stored_notice_level(shown: int) -> int:
+    """Map pre-four-threshold acknowledgements so deploy does not re-fire 50%."""
+    if shown == _LEGACY_NOTICE_LEVEL_70:
+        return 50
+    return int(shown)
+
+
 def notice_payload(level: int, budget: float, usage: float) -> dict[str, Any]:
-    """What the client needs to render the toast without a second request."""
+    """What the client needs to render the modal without a second request."""
+    remaining = max(0.0, float(budget) - float(usage)) if budget > 0 else 0.0
     return {
         "level": int(level),
         "percent": round((usage / budget) * 100.0, 1) if budget > 0 else 0.0,
+        "remaining_percent": round((remaining / budget) * 100.0, 1) if budget > 0 else 0.0,
+        "tone": _tone_for_level(level),
         "monthly_budget_usd": round(float(budget), 6),
         "used_usd": round(float(usage), 6),
-        "remaining_usd": round(max(0.0, float(budget) - float(usage)), 6),
+        "remaining_usd": round(remaining, 6),
     }
 
 
@@ -99,7 +118,10 @@ async def pending_budget_notice(db: AsyncSession, user: User) -> dict[str, Any] 
     budget = await resolve_monthly_budget(db, user)
     usage = _usage_of(user)
     level = notice_level_for(budget, usage)
-    shown = int(user.budget_notice_level or NOTICE_LEVEL_NONE)
+    shown = _normalize_stored_notice_level(int(user.budget_notice_level or NOTICE_LEVEL_NONE))
+    if shown != int(user.budget_notice_level or NOTICE_LEVEL_NONE):
+        user.budget_notice_level = shown
+        await db.flush()
 
     if level < shown:
         # A raised plan or a reset; let the warning fire again later.
@@ -131,6 +153,9 @@ async def acknowledge_budget_notice(db: AsyncSession, user_id: int, level: int) 
         return NOTICE_LEVEL_NONE
     budget = await resolve_monthly_budget(db, user)
     current = notice_level_for(budget, _usage_of(user))
+    stored = _normalize_stored_notice_level(int(user.budget_notice_level or NOTICE_LEVEL_NONE))
+    if stored != int(user.budget_notice_level or NOTICE_LEVEL_NONE):
+        user.budget_notice_level = stored
     user.budget_notice_level = min(int(level), current)
     await db.flush()
     return int(user.budget_notice_level)

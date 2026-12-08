@@ -65,6 +65,12 @@ export const userManualSections: DocSection[] = [
             </tr>
             <tr>
               <td>
+                <a href="#desktop-install">Windows desktop app</a>
+              </td>
+              <td>Install, connect, Chat, Call, workspace saves</td>
+            </tr>
+            <tr>
+              <td>
                 <a href="#user-chat">Chat</a>
               </td>
               <td>Sessions, models, streaming, attachments, tools, private mode</td>
@@ -283,6 +289,92 @@ export const userManualSections: DocSection[] = [
         </p>
         <p>
           To remove the app, long-press its icon and choose <strong>Remove</strong> or <strong>Uninstall</strong>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "desktop-install",
+    title: "Install & connect",
+    group: "Windows desktop app",
+    content: (
+      <>
+        <h2>Install &amp; connect (Windows)</h2>
+        <p>
+          Your organization may offer a <strong>Windows desktop app</strong> in addition to the browser. It talks to the
+          same Alpharouter server as the web; chat history, models and budgets are shared. The side menu matches the web
+          user panel, with an extra <strong>Call</strong> item under <strong>Chat</strong>.{" "}
+          <strong>Administration</strong> is not shown in the desktop app — use a browser for admin work.
+        </p>
+        <h3>First run</h3>
+        <ol>
+          <li>Install from the package your administrator provides (for example <code>alpharouterclient.exe</code>).</li>
+          <li>
+            Enter the <strong>server URL</strong> your administrator gave you (the same <code>https://…</code> address
+            you use in the browser).
+          </li>
+          <li>
+            Choose a <strong>workspace folder</strong> on this PC — a normal directory where the app can save code from
+            chat when you tap <strong>Save</strong> on a code block.
+          </li>
+          <li>Sign in with the same account as the web.</li>
+        </ol>
+        <h3>Change server or folder later</h3>
+        <p>
+          Open <strong>Settings</strong> from the profile menu → <strong>Desktop</strong> tab →{" "}
+          <strong>Server &amp; workspace folder…</strong>. You can reopen the setup wizard without reinstalling.
+        </p>
+        <h3>Navigation</h3>
+        <p>
+          Use the <strong>☰</strong> button at the top of the chat history sidebar to open <strong>Chat</strong> and{" "}
+          <strong>Call</strong>. Tap outside the menu or press Escape to close it.
+        </p>
+        <Note>
+          If the desktop app is disabled for your account, sign-in or connection fails — ask your administrator to grant{" "}
+          <strong>Desktop app</strong> in Chat Tools.
+        </Note>
+      </>
+    ),
+  },
+  {
+    id: "desktop-chat-call",
+    title: "Chat & voice Call",
+    group: "Windows desktop app",
+    content: (
+      <>
+        <h2>Chat &amp; voice Call</h2>
+        <h3>Chat</h3>
+        <p>
+          <strong>Chat</strong> works like the web composer: pick a model, attach files, use tools your administrator
+          allowed, and record voice into the text box (see <a href="#chat-attachments">Attachments &amp; voice</a>). Code
+          blocks show a <strong>Save</strong> button that writes the file into your workspace folder.
+        </p>
+        <h3>Call</h3>
+        <p>
+          <strong>Call</strong> is for hands-free conversation, not typed chat:
+        </p>
+        <ul>
+          <li>Tap <strong>Start call</strong> when a model is selected.</li>
+          <li>
+            Speak naturally — the app listens, sends your words to the model, then <strong>speaks the answer</strong>{" "}
+            (using the language it detects from your speech). You do not press Send between turns.
+          </li>
+          <li>
+            Use the microphone and speaker icons to mute yourself or mute spoken replies; the red control ends the call.
+          </li>
+          <li>
+            When you are done, <strong>Summarize to chat</strong> posts a short bullet summary into Chat and opens Chat,
+            or simply end the call without summarizing.
+          </li>
+        </ul>
+        <Warn>
+          Spoken replies use Windows text-to-speech. Install the right voice/language pack for Persian or other languages
+          if playback is missing or wrong. Private Mode rules for voice uploads still apply on the server.
+        </Warn>
+        <h3>Connected computers (browser Settings)</h3>
+        <p>
+          In the <strong>web</strong> Settings → <strong>Desktop</strong> tab you can see PCs where you signed in with
+          the Windows app and disconnect one you no longer use.
         </p>
       </>
     ),
@@ -770,8 +862,9 @@ export const userManualSections: DocSection[] = [
           <li>Costs count against your monthly budget like other paid requests.</li>
         </ul>
         <Note>
-          Voice <em>recording</em> (microphone → transcript into the composer) is separate from Text to Speech. See{" "}
-          <a href="#chat-attachments">Attachments &amp; voice</a>.
+          Voice <em>recording</em> (microphone → transcript into the composer) is separate from Text to Speech. On the
+          Windows app, <a href="#desktop-chat-call">Call</a> is a full spoken back-and-forth loop; recording in Chat only
+          fills the text box. See <a href="#chat-attachments">Attachments &amp; voice</a>.
         </Note>
       </>
     ),
@@ -1995,6 +2088,13 @@ export const userManualSections: DocSection[] = [
           Download the browser extension, see the browsers you connected and disconnect them. See{" "}
           <a href="#extension-install">Install the extension</a>.
         </p>
+        <h3>Desktop</h3>
+        <p>
+          Lists Windows installations signed in as you and lets you disconnect a machine. In the{" "}
+          <strong>Windows desktop app</strong>, this tab also offers <strong>Server &amp; workspace folder…</strong> to
+          change where the app connects and where code saves go. See{" "}
+          <a href="#desktop-install">Install &amp; connect (Windows)</a>.
+        </p>
         <h3>API Key</h3>
         <p>
           Create one <strong>personal API key</strong> for OpenAI-compatible tools (scripts, IDEs, Kilo Code). Usage debits your monthly budget (same
@@ -2031,13 +2131,14 @@ export const userManualSections: DocSection[] = [
             Separate <strong>gateway API keys</strong> issued by administrators use their own credit pool.
           </li>
           <li>
-            <strong>Budget warnings</strong> — a notification appears once when you pass{" "}
-            <strong>70%</strong> of your monthly budget, and again at <strong>90%</strong>. Each level is shown
-            once per month, and the figure counts spend already committed to requests still running, so it matches
-            the number in this menu. A single expensive request that jumps straight past both lines shows only the
-            90% warning. If an administrator raises your plan or resets your usage, the warnings can appear again
-            later in the same month. Once you reach 100% requests are refused (HTTP 402) until the next month or a
-            plan change.
+            <strong>Budget warnings</strong> — a centered modal appears once when you pass{" "}
+            <strong>25%</strong>, <strong>50%</strong>, <strong>75%</strong>, and <strong>90%</strong> of your monthly
+            budget (colour-coded from green toward red). It stays on screen until you press{" "}
+            <strong>Acknowledge</strong>. Each level is shown once per month, and the figure counts spend already
+            committed to requests still running, so it matches the number in this menu. A single expensive request that
+            jumps straight past several lines shows only the strongest warning. If an administrator raises your plan or
+            resets your usage, the warnings can appear again later in the same month. Once you reach 100% requests are
+            refused (HTTP 402) until the next month or a plan change.
           </li>
           <li>
             <strong>Theme</strong> — the same choice as in Settings (including ALPHA BLACK, ALPHA Neon and Bloody Night); applied

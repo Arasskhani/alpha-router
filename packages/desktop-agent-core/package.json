@@ -1,0 +1,9 @@
+{
+  "name": "@alpharouter/desktop-agent-core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/agentRun.ts"
+  }
+}

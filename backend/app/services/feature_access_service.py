@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.feature_access import (
     FEATURE_API_KEYS,
     FEATURE_CHAT,
+    FEATURE_DESKTOP,
     FEATURE_EXTENSION,
     FEATURE_PROJECT_CREATE,
     FEATURE_PROJECTS,
@@ -56,6 +57,7 @@ FEATURE_TITLES: dict[str, str] = {
     FEATURE_PROJECT_CREATE: "Create projects",
     FEATURE_API_KEYS: "API keys",
     FEATURE_EXTENSION: "Browser extension",
+    FEATURE_DESKTOP: "Desktop app",
 }
 
 #: Why a decision came out the way it did; the admin "check a user" tool shows it.

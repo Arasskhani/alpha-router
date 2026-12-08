@@ -23,7 +23,7 @@ from starlette.background import BackgroundTask
 
 from app.api.deps import get_current_user, require_active_user
 from app.api.feature_gate import require_chat_feature_for
-from app.branding import CHAT_CLIENT_APP, EXTENSION_CLIENT_APP
+from app.branding import CHAT_CLIENT_APP, DESKTOP_CLIENT_APP, EXTENSION_CLIENT_APP
 from app.config import get_settings
 from app.database import get_db
 from app.models.chat import ChatSession
@@ -33,6 +33,10 @@ from app.models.user import User
 from app.services.web_search_service import web_search_availability
 from app.services.connection_kinds import model_connection
 from app.services.client_ip import resolve_client_ip
+from app.services.desktop_access import AGENT_TOOL as DESKTOP_AGENT_TOOL
+from app.services.desktop_access import CONTROL_TOOL as DESKTOP_CONTROL_TOOL
+from app.services.desktop_access import permitted_desktop_tools
+from app.services.desktop_settings import load_desktop_settings
 from app.services.extension_access import AGENT_TOOL, CONTROL_TOOL, permitted_extension_tools
 from app.services.extension_page_context import (
     MAX_PAGE_CHARS,
@@ -374,6 +378,10 @@ def _extension_session_id(request: Request) -> str | None:
     return getattr(request.state, "extension_session_id", None)
 
 
+def _desktop_session_id(request: Request) -> str | None:
+    return getattr(request.state, "desktop_session_id", None)
+
+
 async def _package_version(db: AsyncSession, request: Request, settings: ExtensionSettings) -> str | None:
     """The package this server hands out now, when the settings need it compared; else None."""
     if not settings.require_newest_package:
@@ -386,7 +394,11 @@ async def _package_version(db: AsyncSession, request: Request, settings: Extensi
 
 
 def _client_app(request: Request) -> str:
-    return EXTENSION_CLIENT_APP if _extension_session_id(request) else CHAT_CLIENT_APP
+    if _desktop_session_id(request):
+        return DESKTOP_CLIENT_APP
+    if _extension_session_id(request):
+        return EXTENSION_CLIENT_APP
+    return CHAT_CLIENT_APP
 
 
 def _page_context_conflict(body: ChatRequest, tools: dict) -> str | None:
@@ -528,6 +540,50 @@ def check_agent_images(messages: list[dict], *, full_control: bool, vision: bool
             )
 
 
+async def _desktop_agent_tools(
+    db: AsyncSession,
+    request: Request,
+    body: ChatRequest,
+    payload: dict,
+    tools: dict,
+    user: User,
+) -> None:
+    if body.browser_tools is None:
+        return
+    conflict = _browser_tools_conflict(body, tools)
+    if conflict:
+        raise HTTPException(status_code=400, detail={"code": "browser_tools_conflict", "message": conflict})
+    permitted = await permitted_desktop_tools(db, user)
+    if DESKTOP_AGENT_TOOL not in permitted:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "agent_not_permitted", "message": "The desktop agent is not enabled for your account."},
+        )
+    settings = await load_desktop_settings(db)
+    check_runs_stopped(settings, body.browser_run_started_at)
+    check_run_time(settings, body.browser_run_started_at)
+    model = await check_agent_model(db, model_ref=str(body.model or ""), settings=settings)
+    vision = model is not None and supports_vision(
+        external_id=model.external_id or "",
+        is_image_model=bool(getattr(model, "is_image_model", False)),
+        pricing_raw=model.pricing_raw,
+        provider_type=model.provider_type,
+    )
+    check_agent_images(
+        body.messages,
+        full_control=settings.full_control_enabled and DESKTOP_CONTROL_TOOL in permitted,
+        vision=vision,
+    )
+    if model is not None:
+        payload["model"] = f"model::{model.id}"
+        payload[MODEL_PINNED_BODY_KEY] = True
+    payload[BROWSER_TOOLS_BODY_KEY] = [tool.model_dump() for tool in body.browser_tools]
+    if body.browser_tool_choice is not None:
+        payload[BROWSER_TOOL_CHOICE_BODY_KEY] = body.browser_tool_choice
+    if body.browser_cache_point is not None and body.browser_cache_point < len(body.messages) - 1:
+        payload[BROWSER_CACHE_POINT_BODY_KEY] = body.browser_cache_point
+
+
 async def _browser_agent_tools(
     db: AsyncSession,
     request: Request,
@@ -543,6 +599,9 @@ async def _browser_agent_tools(
     the turn will resolve it and then pinned in the payload.
     """
     if body.browser_tools is None:
+        return
+    if _desktop_session_id(request):
+        await _desktop_agent_tools(db, request, body, payload, tools, user)
         return
     if not _extension_session_id(request):
         raise HTTPException(
@@ -862,8 +921,7 @@ async def chat_completions(
             messages=list(body.messages),
             history_from_sequence=body.history_from_sequence,
         )
-    if _extension_session_id(request):
-        # Guardrails: a turn from the browser extension travels in a channel of its own.
+    if _extension_session_id(request) or _desktop_session_id(request):
         payload[VIA_EXTENSION_BODY_KEY] = True
     client_app = _client_app(request)
     await _browser_agent_tools(db, request, body, payload, tools, user)

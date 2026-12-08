@@ -1,8 +1,9 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Suspense, lazy } from "react";
 import HomeRedirect from "./components/HomeRedirect";
 import SectionGate from "./components/SectionGate";
 import { getCachedSession } from "./api";
+import { desktopChatPath, isDesktopShell } from "./lib/desktopApp";
 import { userHomePath } from "./lib/userPanelNav";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import Login from "./pages/Login";
@@ -33,6 +34,7 @@ const Operations = lazy(() => import("./pages/admin/Operations"));
 const CodeInterpreter = lazy(() => import("./pages/admin/CodeInterpreter"));
 const ChatTools = lazy(() => import("./pages/admin/ChatTools"));
 const BrowserExtension = lazy(() => import("./pages/admin/BrowserExtension"));
+const DesktopAgent = lazy(() => import("./pages/admin/DesktopAgent"));
 const DatabaseMonitor = lazy(() => import("./pages/admin/DatabaseMonitor"));
 const ChatPanel = lazy(() => import("./components/ChatPanel"));
 const Authentication = lazy(() => import("./pages/admin/Authentication"));
@@ -69,18 +71,23 @@ const Guardrails = lazy(() => import("./pages/admin/Guardrails"));
 const Tickets = lazy(() => import("./pages/admin/Tickets"));
 const Support = lazy(() => import("./pages/user/Support"));
 const ExtensionConnect = lazy(() => import("./pages/ExtensionConnect"));
+const DesktopConnect = lazy(() => import("./pages/DesktopConnect"));
+const DesktopCallPage = lazy(() => import("./pages/user/DesktopCallPage"));
 
 
 function Private({ children }: { children: React.ReactNode }) {
   const { session, loading } = useSessionGate();
   if (loading) return <div className="app-loading">Loading…</div>;
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) {
+    return <Navigate to={isDesktopShell() ? "/login?desktop=1" : "/login"} replace />;
+  }
   return <>{children}</>;
 }
 
 function PrivateAdmin({ children }: { children: React.ReactNode }) {
   const { session, loading } = useSessionGate();
   if (loading) return <div className="app-loading">Loading…</div>;
+  if (isDesktopShell()) return <Navigate to="/app/chat?desktop=1" replace />;
   if (!session) return <Navigate to="/login" replace />;
   if (!isAdminPanelRole(session.role)) return <Navigate to="/login" replace />;
   return <>{children}</>;
@@ -91,15 +98,26 @@ function UserHome() {
   return <Navigate to={userHomePath(getCachedSession())} replace />;
 }
 
+/** The Windows shell never opens Administration, even for an admin account. */
+function DesktopRouteGuard({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  if (isDesktopShell() && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
+    return <Navigate to={desktopChatPath()} replace />;
+  }
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <RouteErrorBoundary title="Alpharouter could not start">
       <Suspense fallback={<div className="app-loading">Loading…</div>}>
+        <DesktopRouteGuard>
         <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<Login />} />
       {/* Outside the app shell: the extension opens it in a tab of its own, signed in or not. */}
       <Route path="/extension/connect" element={<ExtensionConnect />} />
+      <Route path="/desktop/connect" element={<DesktopConnect />} />
       <Route
         path="/admin"
         element={
@@ -148,6 +166,7 @@ export default function App() {
         <Route path="chat-tools" element={<ChatTools />} />
         <Route path="code-interpreter" element={<CodeInterpreter />} />
         <Route path="browser-extension" element={<BrowserExtension />} />
+        <Route path="desktop-agent" element={<DesktopAgent />} />
         <Route path="feature-access" element={<FeatureAccess />} />
         <Route path="database" element={<DatabaseMonitor />} />
         <Route path="agents" element={<AgentsOverview />} />
@@ -175,6 +194,7 @@ export default function App() {
       >
         <Route index element={<UserHome />} />
         <Route path="chat" element={<SectionGate section="chat"><ChatPanel /></SectionGate>} />
+        <Route path="call" element={<SectionGate section="chat"><DesktopCallPage /></SectionGate>} />
         <Route path="projects" element={<SectionGate section="projects"><ProjectsPage /></SectionGate>} />
         <Route
           path="projects/invite"
@@ -197,6 +217,7 @@ export default function App() {
       </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </DesktopRouteGuard>
       </Suspense>
     </RouteErrorBoundary>
   );

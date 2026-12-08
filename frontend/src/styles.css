@@ -8503,6 +8503,55 @@ table.data-table--api-logs {
 .modal-panel-confirm {
   width: min(420px, 100%);
 }
+.modal-panel--budget-notice {
+  width: min(440px, calc(100vw - 2rem));
+}
+.budget-notice-message {
+  margin: 0 0 1.1rem;
+  line-height: 1.55;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.budget-notice-meter {
+  position: relative;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 65%, transparent);
+  overflow: hidden;
+  margin-bottom: 0.35rem;
+}
+.budget-notice-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+.budget-notice-meter__label {
+  display: block;
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.budget-notice-meter--25 .budget-notice-meter__fill {
+  background: #16a34a;
+}
+.budget-notice-meter--50 .budget-notice-meter__fill {
+  background: #ea580c;
+}
+.budget-notice-meter--75 .budget-notice-meter__fill {
+  background: #ca8a04;
+}
+.budget-notice-meter--90 .budget-notice-meter__fill {
+  background: #dc2626;
+}
+.budget-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}
+.budget-notice-actions .primary-button {
+  min-width: 9rem;
+}
 .confirm-message {
   margin: 0 0 1.25rem;
   line-height: 1.6;
@@ -23618,4 +23667,228 @@ button.tickets-chip:hover:not(:disabled) {
   .tickets-msg > .tickets-avatar {
     display: none;
   }
+}
+
+/* Windows / desktop client: nav flyout from ☰ (chat history or topbar). */
+.layout--desktop .sidebar-peek-rail {
+  display: none;
+}
+
+.layout--desktop .sidebar-flyout:not(.sidebar-flyout--open) {
+  display: none;
+}
+
+.layout--desktop .sidebar-flyout.sidebar-flyout--open {
+  display: flex;
+  width: clamp(11.5rem, 15vw, 14.5rem);
+  max-width: 14.5rem;
+  height: calc(100dvh - var(--app-topbar-height));
+  z-index: 200;
+}
+
+.layout--desktop .sidebar-flyout--desktop-app .sidebar--flyout {
+  top: 0;
+}
+
+.layout--desktop.layout--desktop-topbar-nav .topbar-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: min(2.75rem, var(--app-topbar-height));
+  margin-inline-start: -0.4rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.layout--desktop .topbar-brand {
+  pointer-events: none;
+}
+
+.layout--desktop .app-topbar {
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.layout--desktop.layout--chat .main-column {
+  max-width: none;
+}
+
+.desktop-call-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--surface-raised, rgba(255, 255, 255, 0.04));
+}
+
+.desktop-call-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.desktop-call-bar__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.desktop-call-bar__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.desktop-call-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.desktop-call-bar__actions button {
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.16));
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+.desktop-call-bar__actions button.is-muted {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.desktop-call-bar__end {
+  background: #b91c1c !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  padding: 0.45rem 0.65rem !important;
+}
+
+.desktop-call-bar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.4rem !important;
+  border-radius: 999px !important;
+}
+
+.desktop-call-surface {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  min-height: 12rem;
+  padding: 1rem 0 0.5rem;
+}
+
+.desktop-call-surface__hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+.desktop-call-surface__hero h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.desktop-call-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 42vh;
+  overflow: auto;
+  padding: 0 0.25rem;
+}
+
+.desktop-call-line {
+  max-width: 92%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 14px;
+  line-height: 1.45;
+}
+
+.desktop-call-line--user {
+  align-self: flex-end;
+  background: var(--surface-raised, rgba(255, 255, 255, 0.08));
+}
+
+.desktop-call-line--assistant {
+  align-self: flex-start;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+}
+
+.desktop-call-line--thinking {
+  align-self: flex-start;
+  opacity: 0.75;
+  font-style: italic;
+}
+
+.desktop-call-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  padding: 0.25rem 0 0.5rem;
+}
+
+.desktop-call-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 1.35rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #16a34a;
+  color: #fff;
+}
+
+.desktop-call-start:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.desktop-call-summarize-btn {
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.16));
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.65rem 1.1rem;
+  cursor: pointer;
+}
+
+.alpha-router-app--desktop-call .alpha-router-footer {
+  border-top: none;
+}
+
+.layout--desktop.layout--chat .desktop-call-page .alpha-router-main {
+  justify-content: flex-end;
+}
+
+.alpha-router-code-block__save-error {
+  margin: 0.35rem 0.6rem 0.5rem;
+  color: #f87171;
+  font-size: 0.85rem;
 }

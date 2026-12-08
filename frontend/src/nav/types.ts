@@ -67,7 +67,7 @@ export type MenuKey =
 
   | "exchange_ews";
 
-export type NavIconKey = "chat" | "media" | "activity" | "manual" | "admin" | "headset" | "projects";
+export type NavIconKey = "chat" | "call" | "media" | "activity" | "manual" | "admin" | "headset" | "projects";
 
 export type NavItem = {
   to: string;

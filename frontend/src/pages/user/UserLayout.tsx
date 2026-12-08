@@ -9,7 +9,9 @@ import {
   type SessionRbac,
 } from "../../lib/rbac";
 import { isSessionActive, setSessionActive } from "../../lib/session";
-import { userSidebarNavForSession } from "../../lib/userPanelNav";
+import { isDesktopShell } from "../../lib/desktopApp";
+import DesktopShellGuard from "../../components/DesktopShellGuard";
+import { desktopSidebarNavForSession, userSidebarNavForSession } from "../../lib/userPanelNav";
 import { adminNavSections } from "../../nav/adminNav";
 import type { NavItem } from "../../nav/types";
 
@@ -45,6 +47,9 @@ export default function UserLayout() {
   const readOnly = !active;
 
   const nav = useMemo((): NavItem[] => {
+    if (isDesktopShell()) {
+      return desktopSidebarNavForSession(session);
+    }
     const items: NavItem[] = userSidebarNavForSession(session);
     if (session?.is_admin_panel) {
       const adminNav = filterAdminNavFromSession(adminNavSections, session, session.role);
@@ -59,7 +64,9 @@ export default function UserLayout() {
   return (
     <ReadOnlyProvider value={readOnly}>
       <ReadOnlyRouteGuard>
-        <Shell nav={nav} />
+        <DesktopShellGuard>
+          <Shell nav={nav} />
+        </DesktopShellGuard>
       </ReadOnlyRouteGuard>
     </ReadOnlyProvider>
   );

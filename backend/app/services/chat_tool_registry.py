@@ -151,6 +151,26 @@ CHAT_TOOLS: tuple[ChatToolSpec, ...] = (
         icon="cursor",
         default_access=ACCESS_PRIVATE,
     ),
+    ChatToolSpec(
+        key="desktop_app",
+        title="Desktop App",
+        description="Use Alpharouter from the Windows desktop app",
+        icon="puzzle",
+    ),
+    ChatToolSpec(
+        key="desktop_agent",
+        title="Desktop Agent",
+        description="Let the desktop app act on your computer",
+        icon="cursor",
+        default_access=ACCESS_PRIVATE,
+    ),
+    ChatToolSpec(
+        key="desktop_control",
+        title="Desktop Control",
+        description="Full mouse, keyboard and screen control from the desktop agent",
+        icon="cursor",
+        default_access=ACCESS_PRIVATE,
+    ),
     # A person's Exchange mailbox in the chat: read, search, summarise, draft, find a meeting time. Connected
     # from Connections, never from the composer's tools menu, and only for accounts that sign in with Active
     # Directory; the Exchange EWS page decides the rest. Public: the feature itself is off until turned on.

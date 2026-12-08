@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "remote-desktop",
+  "description": "Save code and reopen setup from the server chat page.",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*",
+      "https://*/*"
+    ]
+  },
+  "permissions": ["allow-desktop-bridge", "dialog:default"]
+}

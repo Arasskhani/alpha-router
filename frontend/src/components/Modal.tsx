@@ -20,6 +20,8 @@ type Props = {
   bodyClassName?: string;
   /** Extra controls in the header, before the close button. */
   headerActions?: ReactNode;
+  /** When false, the × close control is hidden (blocking dialogs). */
+  showCloseButton?: boolean;
 };
 
 export default function Modal({
@@ -33,6 +35,7 @@ export default function Modal({
   panelClassName = "",
   bodyClassName = "",
   headerActions,
+  showCloseButton = true,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +82,11 @@ export default function Modal({
           {compactHeader || !title ? <span aria-hidden="true" /> : <h3>{title}</h3>}
           <div className="modal-header-end">
             {headerActions}
-            <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+            {showCloseButton ? (
+              <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+                ×
+              </button>
+            ) : null}
           </div>
         </div>
         <div className={`modal-body${bodyClassName ? ` ${bodyClassName}` : ""}`}>{children}</div>

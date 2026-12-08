@@ -216,6 +216,9 @@ alpha-router/
 ├── backend/          FastAPI application, gateway, schedulers, and services
 ├── frontend/         React and Vite single-page application
 │   └── extension/    Chrome and Edge extension (side panel, browser agent)
+├── desktop/          Windows desktop app (Tauri 2, WebView2, Dot agent bridge)
+├── packages/
+│   └── desktop-agent-core/  Shared agent rules for desktop + extension
 ├── sandbox/          Isolated code-interpreter image
 ├── sandbox-broker/   Internal Docker sandbox controller
 ├── deploy/           SeaweedFS support, registry compose overlay
@@ -451,6 +454,20 @@ and ID numbers, permanent deletions, executable downloads, trades, CAPTCHAs and
 passwords are refused in every mode. Screenshots and page text are never
 stored; `page_context`, `agent_step` and `agent_task` rows in Admin Logs record
 what happened without recording contents.
+
+## Windows desktop app
+
+The Tauri client in `desktop/` loads your server at `{baseUrl}/app` with the same
+sign-in as the browser (WebView2 cookie jar). First launch asks for the server
+address and checks `GET /health`.
+
+Users connect the Dot agent from the app via **Settings → Desktop** and
+`/desktop/connect` (`alpharouter://connected`, PKCE). Administrators manage limits at
+**Admin → Desktop App** (`/admin/desktop-agent`) and grant tools on **Chat Tools**
+(`desktop_app`, `desktop_agent`, `desktop_control`). The native bridge exposes
+screenshots, input, workspace file tools, and terminal runs to the agent loop.
+
+Windows users install the **`Alpharouter-*-setup.exe`** wizard (NSIS); see [desktop/INSTALL-fa.md](desktop/INSTALL-fa.md) and [desktop/README.md](desktop/README.md) to build it.
 
 ## External clients
 

@@ -1,0 +1,43 @@
+name: Desktop Windows
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - "packages/desktop-agent-core/**"
+      - ".github/workflows/desktop-windows.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "packages/desktop-agent-core/**"
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: npm install
+      - name: Generate icons for installer
+        run: npm run icons
+      - name: Build Windows setup (NSIS + MSI)
+        run: npm run tauri:build
+      - name: Upload NSIS setup (for users)
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpharouter-desktop-setup-exe
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: warn
+      - name: Upload MSI (optional IT deploy)
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpharouter-desktop-msi
+          path: desktop/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: warn

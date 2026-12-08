@@ -64,6 +64,8 @@ AGENT_PLATFORM_TABLE_NAMES: frozenset[str] = frozenset(
         "auth_events",
         "extension_sessions",
         "extension_events",
+        "desktop_sessions",
+        "desktop_events",
     }
 )
 

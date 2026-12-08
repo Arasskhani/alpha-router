@@ -56,8 +56,8 @@ export function normalizeVoiceLang(lang?: string | null): VoiceLang {
   return "auto";
 }
 
-/** Map a voice-recording language code to a BCP-47 locale for the browser recognizer. */
-function voiceLangToLocale(lang?: string | null): string {
+/** Map a voice-recording language code to a BCP-47 locale for the browser recognizer and Windows speech. */
+export function voiceSpeakLocale(lang?: string | null): string {
   const norm = normalizeVoiceLang(lang);
   if (norm === "fa") return "fa-IR";
   if (norm === "en") return "en-US";
@@ -106,7 +106,7 @@ export class BrowserSpeechCapture {
     this.sessionText = "";
     this.failedSessions = 0;
     this.onPartial = onPartial || null;
-    this.locale = voiceLangToLocale(lang);
+    this.locale = voiceSpeakLocale(lang);
     this.active = true;
     const ok = this.spawn();
     if (!ok) this.active = false;

@@ -38,12 +38,14 @@ FEATURE_API_KEYS = "api_keys"
 FEATURE_PROJECT_CREATE = "project_create"
 #: The browser extension: downloading it, connecting a browser, and every call a connected browser makes.
 FEATURE_EXTENSION = "extension"
+FEATURE_DESKTOP = "desktop"
 FEATURES: tuple[str, ...] = (
     FEATURE_CHAT,
     FEATURE_PROJECTS,
     FEATURE_PROJECT_CREATE,
     FEATURE_API_KEYS,
     FEATURE_EXTENSION,
+    FEATURE_DESKTOP,
 )
 
 
@@ -53,7 +55,7 @@ class FeatureAccessRule(Base):
     __tablename__ = "feature_access_rules"
     __table_args__ = (
         CheckConstraint(
-            "feature IN ('chat', 'projects', 'api_keys', 'project_create', 'extension')",
+            "feature IN ('chat', 'projects', 'api_keys', 'project_create', 'extension', 'desktop')",
             name="chk_feature_access_feature",
         ),
         CheckConstraint("effect IN ('allow', 'deny')", name="chk_feature_access_effect"),

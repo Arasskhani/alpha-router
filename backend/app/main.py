@@ -21,6 +21,7 @@ from app.api import (
     admin_chat_tools,
     admin_exchange_ews,
     admin_feature_access,
+    admin_desktop,
     admin_extension,
     admin_knowledge,
     admin_logs,
@@ -36,6 +37,8 @@ from app.api import (
     email_auth,
     authentication,
     chat,
+    desktop_agent,
+    desktop_connect,
     extension,
     extension_agent,
     extension_connect,
@@ -831,6 +834,9 @@ app.include_router(chat.router)
 app.include_router(extension.router)
 app.include_router(extension_connect.router)
 app.include_router(extension_agent.router)
+app.include_router(desktop_connect.router)
+app.include_router(desktop_agent.router)
+app.include_router(admin_desktop.router)
 app.include_router(projects.router)
 
 

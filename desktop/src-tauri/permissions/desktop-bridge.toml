@@ -1,0 +1,23 @@
+[[permission]]
+identifier = "allow-desktop-bridge"
+description = "Commands the organisation server page may call from the desktop window."
+commands.allow = [
+  "get_config",
+  "persist_config",
+  "show_setup",
+  "pick_workspace_folder",
+  "workspace_write_file",
+]
+
+[[permission]]
+identifier = "allow-desktop-local"
+description = "Commands the local setup page may call."
+commands.allow = [
+  "consume_setup_request",
+  "get_config",
+  "health_check",
+  "navigate_app",
+  "open_main_window",
+  "persist_config",
+  "pick_workspace_folder",
+]

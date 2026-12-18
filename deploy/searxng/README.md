@@ -17,11 +17,13 @@ Browser UI: `http://127.0.0.1:8888` (or `SEARXNG_PORT` from `.env`).
 Set for the **alpha-router** container to reach `http://searxng:8080`:
 
 ```env
-ALLOW_SSRF_PRIVATE_RANGES=true
+ALLOW_SSRF_PRIVATE_RANGES=false
+SSRF_TRUSTED_INTERNAL_HOSTS=searxng
 ```
 
-Use only on trusted local/LAN hosts. On a public server, put SearXNG behind HTTPS
-and register that public URL in Admin instead of opening SSRF.
+This lets only the `searxng` hostname resolve to a private address; every other
+private, loopback and cloud-metadata target stays blocked. Do not turn on
+`ALLOW_SSRF_PRIVATE_RANGES` for SearXNG.
 
 ## Admin connection
 
@@ -32,7 +34,7 @@ and run it, or pipe from the host:
 docker compose exec -T alpha-router python - < backend/scripts/seed_local_searxng_connection.py
 ```
 
-Requires `ALLOW_SSRF_PRIVATE_RANGES=true` in `.env` and `docker compose up -d alpha-router`.
+Requires `SSRF_TRUSTED_INTERNAL_HOSTS=searxng` in `.env` and `docker compose up -d alpha-router`.
 
 **Manual (UI):**
 

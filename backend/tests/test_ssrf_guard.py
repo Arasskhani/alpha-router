@@ -101,6 +101,36 @@ def test_allow_private_ranges_opt_in_allows_internal():
         ssrf_guard.assert_url_safe("http://10.0.0.1/")
 
 
+def _patch_trusted_hosts(hosts: str):
+    class _S:
+        allow_ssrf_private_ranges = False
+        ssrf_trusted_internal_hosts = hosts
+
+    return patch("app.services.ssrf_guard.get_settings", return_value=_S())
+
+
+def test_trusted_internal_host_may_resolve_to_private_address():
+    private = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("172.18.0.7", 0))]
+    with _patch_trusted_hosts("searxng, other.internal"):
+        with patch("app.services.ssrf_guard.socket.getaddrinfo", return_value=private):
+            ssrf_guard.assert_url_safe("http://searxng:8080/search")
+            ssrf_guard.assert_url_safe("http://SEARXNG./search")
+            # Any host not on the list is still blocked.
+            with pytest.raises(ssrf_guard.SSRFBlockedError):
+                ssrf_guard.assert_url_safe("http://innocent.example.com/")
+
+
+def test_trusted_internal_host_still_blocks_metadata_and_other_hosts_ips():
+    metadata = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 0))]
+    with _patch_trusted_hosts("searxng"):
+        with patch("app.services.ssrf_guard.socket.getaddrinfo", return_value=metadata):
+            with pytest.raises(ssrf_guard.SSRFBlockedError):
+                ssrf_guard.assert_url_safe("http://searxng/")
+        # The list names hosts, not addresses: private literals stay blocked.
+        with pytest.raises(ssrf_guard.SSRFBlockedError):
+            ssrf_guard.assert_url_safe("http://10.0.0.1/")
+
+
 def test_is_forbidden_ip_covers_categories():
     with _patch_settings():
         forbidden = [

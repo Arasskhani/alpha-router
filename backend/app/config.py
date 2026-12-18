@@ -459,6 +459,11 @@ class Settings(BaseSettings):
     # loopback / link-local / metadata IPs. Set to true ONLY for self-hosted
     # internal deployments where users must fetch from private servers.
     allow_ssrf_private_ranges: bool = False
+    # Narrower than the switch above: comma-separated hostnames (for example the
+    # bundled ``searxng`` service) that may resolve to private or loopback
+    # addresses. Link-local (cloud metadata), multicast and unspecified targets
+    # stay blocked even for these hosts.
+    ssrf_trusted_internal_hosts: str = ""
     # Rollback switch for connection-time DNS pinning only. Base SSRF validation
     # remains active even when this is disabled.
     enable_ssrf_dns_pinning: bool = True

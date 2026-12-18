@@ -20,7 +20,8 @@ resolution to internal IPs, redirects, or DNS rebinding.
 
 Set ``ALLOW_SSRF_PRIVATE_RANGES=true`` to opt out (e.g. self-hosted internal
 deployments where users fetch from private documentation servers). Default is
-to block.
+to block. To reach only specific internal services (such as the bundled
+SearXNG), list their hostnames in ``SSRF_TRUSTED_INTERNAL_HOSTS`` instead.
 """
 
 from __future__ import annotations
@@ -78,9 +79,24 @@ def _resolve_hosts(hostname: str) -> list[str]:
     return seen
 
 
-def _check_resolved_ips(ips: Iterable[str]) -> None:
+def _trusted_internal_hosts() -> frozenset[str]:
+    raw = str(getattr(get_settings(), "ssrf_trusted_internal_hosts", "") or "")
+    return frozenset(part.strip().lower().rstrip(".") for part in raw.split(",") if part.strip())
+
+
+def _is_trusted_internal_host(hostname: str) -> bool:
+    return hostname.strip().lower().rstrip(".") in _trusted_internal_hosts()
+
+
+def _is_forbidden_for_trusted_host(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """What stays blocked even for a named internal host: metadata and non-unicast targets."""
+    return bool(ip.is_link_local or ip.is_multicast or ip.is_unspecified)
+
+
+def _check_resolved_ips(ips: Iterable[str], *, trusted_host: bool = False) -> None:
     if _private_ranges_allowed():
         return
+    forbidden = _is_forbidden_for_trusted_host if trusted_host else _is_forbidden_ip
     for ip_str in ips:
         try:
             ip = ipaddress.ip_address(ip_str)
@@ -89,7 +105,7 @@ def _check_resolved_ips(ips: Iterable[str]) -> None:
             logger.warning("Blocked SSRF target with unparseable resolved IP")
             increment("ssrf_block")
             raise SSRFBlockedError(f"Unparseable resolved IP: {ip_str}") from exc
-        if _is_forbidden_ip(ip):
+        if forbidden(ip):
             logger.warning("Blocked SSRF connection to forbidden IP %s", ip_str)
             increment("ssrf_block")
             raise SSRFBlockedError(f"URL resolves to forbidden IP {ip_str}")
@@ -129,7 +145,7 @@ def _resolve_and_validate(hostname: str) -> list[str]:
         logger.warning("Blocked SSRF target with unresolvable hostname %s", hostname)
         increment("ssrf_block")
         raise SSRFBlockedError(f"Could not resolve hostname: {hostname}")
-    _check_resolved_ips(ips)
+    _check_resolved_ips(ips, trusted_host=_is_trusted_internal_host(hostname))
     return ips
 
 

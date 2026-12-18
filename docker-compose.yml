@@ -123,7 +123,7 @@ services:
 
   # Optional local metasearch for Admin → Web search (SearXNG provider).
   # Start with: docker compose --profile searxng up -d searxng
-  # Register http://searxng:8080 in Admin; set ALLOW_SSRF_PRIVATE_RANGES=true in .env.
+  # Register http://searxng:8080 in Admin; keep SSRF_TRUSTED_INTERNAL_HOSTS=searxng in .env.
   searxng:
     logging: *default-logging
     image: searxng/searxng:latest

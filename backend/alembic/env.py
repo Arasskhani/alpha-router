@@ -27,7 +27,14 @@ target_metadata = Base.metadata
 
 # Used only to generate the first Agent Platform revision against an empty
 # database. Normal migration generation compares every ORM table.
+# Expression indexes (``lower(content) gin_trgm_ops``) that migrations create
+# with raw SQL; the ORM cannot declare them, so autogenerate must not drop them.
+_MIGRATION_ONLY_INDEXES = frozenset({"ix_user_memories_content_trgm", "ix_project_memories_content_trgm"})
+
+
 def _include_object(obj, name: str | None, type_: str, reflected: bool, compare_to) -> bool:
+    if type_ == "index" and reflected and compare_to is None and name in _MIGRATION_ONLY_INDEXES:
+        return False
     if os.getenv("ALEMBIC_AGENT_PLATFORM_ONLY") != "1":
         return True
     if type_ == "table":
@@ -36,12 +43,32 @@ def _include_object(obj, name: str | None, type_: str, reflected: bool, compare_
     return bool(table_name in AGENT_PLATFORM_TABLE_NAMES)
 
 
+def _compare_server_default(
+    context,
+    inspected_column,
+    metadata_column,
+    inspected_default,
+    metadata_default,
+    rendered_metadata_default,
+):
+    """Accept a default the database has and the ORM does not declare.
+
+    Many migrations give NOT NULL columns a server default so existing rows can
+    be filled; the ORM sets those values in Python instead. Removing them would
+    only make raw inserts fail, so that difference is not drift. Every other
+    case uses Alembic's own comparison.
+    """
+    if metadata_column.server_default is None and inspected_default is not None:
+        return False
+    return None
+
+
 def _configure(connection: Connection | None = None, *, url: str | None = None) -> None:
     kwargs = {
         "target_metadata": target_metadata,
         "include_object": _include_object,
         "compare_type": True,
-        "compare_server_default": True,
+        "compare_server_default": _compare_server_default,
         "render_as_batch": connection is not None and connection.dialect.name == "sqlite",
     }
     if connection is not None:

@@ -9,14 +9,12 @@ What the administrator was promised, end to end through the routes:
   test_feature_access_solo_project_chat.py).
 - Projects off: every /api/projects route is refused, and so is a project
   chat reached through the shared chat routes.
-- The browser extension is never refused here (it has its own access), and
-  neither is an administrator.
+- An administrator is never refused here.
 """
 
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 
 import pytest
 
@@ -26,8 +24,6 @@ from app.models.chat import ChatSession
 from app.models.feature_access import FeatureAccessRule
 from app.models.project import ProjectMember
 from app.models.user import User
-from app.services import extension_tokens
-from app.services.extension_tokens import create_session
 from app.services.feature_access_service import FEATURE_FORBIDDEN_CODE
 from app.services.project_service import create_project
 
@@ -37,7 +33,6 @@ CSRF = "csrf-token"
 
 @pytest.fixture(autouse=True)
 def _server(monkeypatch, session_factory):
-    monkeypatch.setattr(extension_tokens, "AsyncSessionLocal", session_factory)
     monkeypatch.setattr("app.services.admin_ip_guard.AsyncSessionLocal", session_factory)
     monkeypatch.setattr(get_settings(), "frontend_url", f"{SERVER}/")
 
@@ -243,14 +238,6 @@ class TestProjectsOff:
 
 
 class TestNotGated:
-    async def test_the_browser_extension_is_left_to_its_own_access(self, client, db_session, user):
-        await _deny(db_session, "chat", user)
-        pair = await create_session(db_session, user=user, device_name="Chrome", user_agent="UA", ip="10.0.0.5")
-        await db_session.commit()
-        browser = SimpleNamespace(headers={"Authorization": f"Bearer {pair.access_token}"})
-        resp = await client.post("/api/user/chats/sessions", json={"title": "From a page"}, headers=browser.headers)
-        assert resp.status_code in (200, 201), resp.text
-
     async def test_an_administrator_is_never_refused(self, client, db_session, admin):
         await _deny(db_session, "chat", admin)
         await _deny(db_session, "projects", admin)
@@ -268,14 +255,13 @@ class TestTheSession:
         features = (await client.get("/api/auth/session")).json()["features"]
         assert features["chat"] is True and features["projects"] is False
 
-    async def test_tells_it_whether_to_offer_creating_projects_and_the_extension(self, client, db_session, user):
+    async def test_tells_it_whether_to_offer_creating_projects(self, client, db_session, user):
         _sign_in(client, user)
         features = (await client.get("/api/auth/session")).json()["features"]
-        assert features["project_create"] is True and features["extension"] is True
+        assert features["project_create"] is True and "extension" not in features
         await _deny(db_session, "chat", user)
-        await _deny(db_session, "extension", user)
         features = (await client.get("/api/auth/session")).json()["features"]
-        assert features["project_create"] is False and features["extension"] is False
+        assert features["project_create"] is False
 
     async def test_an_administrator_sees_both(self, client, db_session, admin):
         await _deny(db_session, "chat", admin)

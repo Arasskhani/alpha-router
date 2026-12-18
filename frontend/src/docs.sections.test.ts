@@ -6,9 +6,9 @@
  * folders" was). And every table goes through DocsTable, whose wrapper
  * scrolls it sideways when it is wider than the text, as on a phone.
  *
- * A link from one section to another must find it. And what the guides say
- * about the browser extension is held to the code where a number is involved:
- * a limit changed in one place and not the other would leave the guide wrong.
+ * A link from one section to another must find it. And where the guides give
+ * a number the code also has, the test holds them together: a limit changed in
+ * one place and not the other would leave the guide wrong.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,23 +30,6 @@ function sectionHtml(sections: Section[], id: string): string {
     createElement(Fragment, null, section.content as never),
   );
 }
-
-/** The number a source file gives a constant, e.g. `const MAX_STEPS = 100;`. */
-function constantIn(file: string, name: string): number {
-  const text = readFileSync(join(__dirname, "..", file), "utf8");
-  const match = new RegExp(`const ${name} = (\\d+);`).exec(text);
-  if (!match) throw new Error(`${name} not found in ${file}`);
-  return Number(match[1]);
-}
-
-const WORDS: Record<number, string> = { 3: "three", 4: "four" };
-
-const EXTENSION_GUIDE = [
-  "extension-install",
-  "extension-connect",
-  "extension-chat",
-  "extension-agent",
-];
 
 describe("the docs", () => {
   it.each([
@@ -84,31 +67,6 @@ describe("the docs", () => {
         .map((target) => `${s.id} → #${target}`),
     );
     expect(broken).toEqual([]);
-  });
-
-  it("the User Manual explains the browser extension, and Settings points to it", () => {
-    for (const id of EXTENSION_GUIDE) {
-      expect(userManualSections.find((s) => s.id === id)?.group).toBe(
-        "Browser extension",
-      );
-    }
-    const settings = userManualSections.find((s) =>
-      /<h3>Extension<\/h3>/.test(sectionHtml(userManualSections, s.id)),
-    );
-    expect(settings && sectionHtml(userManualSections, settings.id)).toContain(
-      'href="#extension-install"',
-    );
-  });
-
-  it("the User Manual's numbers are the extension's", () => {
-    const chat = sectionHtml(userManualSections, "extension-chat");
-    expect(chat).toContain(
-      `Up to ${WORDS[constantIn("extension/src/panel/otherTabs.ts", "MAX_OTHER_TABS")]} other tabs`,
-    );
-    const agent = sectionHtml(userManualSections, "extension-agent");
-    expect(agent).toContain(
-      `after ${WORDS[constantIn("extension/src/panel/agentRun.ts", "MAX_ERRORS_IN_A_ROW")]} failed steps`,
-    );
   });
 
   it("the User Manual names each of the person's memory switches", () => {
@@ -260,33 +218,6 @@ describe("the docs", () => {
     }
   });
 
-  it("the Admin Guide says what an administrator decides about the extension", () => {
-    const html = sectionHtml(docSections, "admin-browser-extension");
-    for (const term of [
-      "Browser Extension",
-      "Browser Agent",
-      "FRONTEND_URL",
-      "ExtensionInstallForcelist",
-      "/extension/update.xml",
-      "DATA_ENCRYPTION_KEY",
-      "extension_settings_updated",
-      "extension_session_revoked",
-      "page_context",
-      "agent_step",
-      "agent_task",
-    ]) {
-      expect(html).toContain(term);
-    }
-    // The steps' range, as the card's own table of limits has it.
-    const card = readFileSync(join(__dirname, "..", "src/components/admin/ExtensionSettingsCard.tsx"), "utf8");
-    const steps = /agent_max_steps: \{ min: (\d+), max: (\d+)/.exec(card);
-    if (!steps) throw new Error("the card's step limits were not found");
-    expect(html).toContain(`${steps[1]} to ${steps[2]}`);
-    expect(sectionHtml(docSections, "admin-chat-tools")).toContain(
-      'href="#admin-browser-extension"',
-    );
-  });
-
   it("scroll a table sideways in its wrapper on a phone, the wrapper carrying the table's margin", () => {
     const wrap = /\n\.docs-table-wrap \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(wrap).toContain("margin: 1rem 0");
@@ -311,7 +242,6 @@ describe("Feature Access in the guides", () => {
     expect(html).toContain("project chats keep working");
     expect(html).toContain("chat of a project that is theirs alone");
     expect(html).toContain("Create projects off");
-    expect(html).toContain("Browser extension off");
     expect(html).toContain("Nothing is deleted.");
     expect(html).toContain("kept, not revoked");
     for (const action of ["feature_access_rule_added", "feature_access_rule_changed", "feature_access_rule_removed"]) {

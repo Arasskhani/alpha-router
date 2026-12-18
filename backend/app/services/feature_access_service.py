@@ -1,5 +1,5 @@
-"""Decide whether one account may use the web Chat, Projects, creating projects, its personal
-API keys or the browser extension.
+"""Decide whether one account may use the web Chat, Projects, creating projects or its personal
+API keys.
 
 The rules (:class:`app.models.feature_access.FeatureAccessRule`) and their
 order, as the administrator sees them on the Feature Access page:
@@ -18,8 +18,7 @@ A person no rule names - on them, their groups or their department - costs
 one small query and no role lookup, which is the case for nearly every
 request on nearly every deployment.
 
-Chat and Projects govern the web app only; the browser extension is its own
-section, on top of its Chat Tools access. API keys governs the person's own keys - making
+Chat and Projects govern the web app. API keys governs the person's own keys - making
 one, and every use of one at the gateway. Keys an administrator issues on
 the API Keys page are not personal keys and are not governed here.
 """
@@ -37,8 +36,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.feature_access import (
     FEATURE_API_KEYS,
     FEATURE_CHAT,
-    FEATURE_DESKTOP,
-    FEATURE_EXTENSION,
     FEATURE_PROJECT_CREATE,
     FEATURE_PROJECTS,
     FEATURES,
@@ -56,8 +53,6 @@ FEATURE_TITLES: dict[str, str] = {
     FEATURE_PROJECTS: "Projects",
     FEATURE_PROJECT_CREATE: "Create projects",
     FEATURE_API_KEYS: "API keys",
-    FEATURE_EXTENSION: "Browser extension",
-    FEATURE_DESKTOP: "Desktop app",
 }
 
 #: Why a decision came out the way it did; the admin "check a user" tool shows it.
@@ -252,7 +247,6 @@ async def require_feature(db: AsyncSession, user: User, feature: str) -> None:
 __all__ = [
     "FEATURE_API_KEYS",
     "FEATURE_CHAT",
-    "FEATURE_EXTENSION",
     "FEATURE_FORBIDDEN_CODE",
     "FEATURE_PROJECT_CREATE",
     "FEATURE_PROJECTS",

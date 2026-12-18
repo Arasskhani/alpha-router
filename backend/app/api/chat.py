@@ -1,10 +1,7 @@
 """In-app chat using enabled models (admin + user)."""
 
 import asyncio
-import datetime
-import json
 import re
-from typing import Any, Literal
 
 from fastapi import (
     APIRouter,
@@ -16,53 +13,21 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from app.api.deps import get_current_user, require_active_user
 from app.api.feature_gate import require_chat_feature_for
-from app.branding import CHAT_CLIENT_APP, DESKTOP_CLIENT_APP, EXTENSION_CLIENT_APP
+from app.branding import CHAT_CLIENT_APP
 from app.config import get_settings
 from app.database import get_db
-from app.models.chat import ChatSession
 from app.models.connection import Connection
 from app.models.model_catalog import AIModel
 from app.models.user import User
 from app.services.web_search_service import web_search_availability
 from app.services.connection_kinds import model_connection
-from app.services.client_ip import resolve_client_ip
-from app.services.desktop_access import AGENT_TOOL as DESKTOP_AGENT_TOOL
-from app.services.desktop_access import CONTROL_TOOL as DESKTOP_CONTROL_TOOL
-from app.services.desktop_access import permitted_desktop_tools
-from app.services.desktop_settings import load_desktop_settings
-from app.services.extension_access import AGENT_TOOL, CONTROL_TOOL, permitted_extension_tools
-from app.services.extension_page_context import (
-    MAX_PAGE_CHARS,
-    MAX_PAGE_IMAGES,
-    MAX_PAGE_SITES,
-    PageContextRefused,
-    PageShare,
-    check_agent_model,
-    check_page_content_model,
-    check_page_shares,
-    page_share_events,
-    page_shares,
-)
-from app.services.extension_distribution import ExtensionUnavailable, current_build
-from app.services.extension_run_limits import (
-    check_daily_runs,
-    check_data_location,
-    check_package_version,
-    check_run_time,
-)
-from app.services.extension_settings import (
-    DEFAULT_AGENT_REASONING,
-    ExtensionSettings,
-    load_extension_settings,
-    parse_timestamp,
-)
 from app.services.attachment_extract import processed_attachment_payload_async
 from app.services.attachment_from_media_service import attachments_from_existing_media
 from app.services.attachment_policy import (
@@ -86,27 +51,17 @@ from app.services.chat_export_service import (
     build_pdf_content_disposition,
     render_chat_pdf,
 )
-from app.services.chat_markers import (
-    BROWSER_CACHE_POINT_BODY_KEY,
-    BROWSER_REASONING_BODY_KEY,
-    BROWSER_TOOL_CHOICE_BODY_KEY,
-    BROWSER_TOOLS_BODY_KEY,
-    PAGE_CONTEXT_BODY_KEY,
-)
 from app.services.chat_session_access import resolve_owned_chat_session
 from app.services.chat_title_service import generate_chat_title
 from app.services.chat_tool_access_service import assert_tool_for_user, permitted_tool_keys
 from app.services.guardrail_chat import keep_refused_turn, refused_user_content
 from app.services.guardrail_turn import BLOCKED_CODE as GUARDRAIL_BLOCKED_CODE
 from app.services.guardrail_turn import (
-    MODEL_PINNED_BODY_KEY,
-    VIA_EXTENSION_BODY_KEY,
     GuardedTexts,
     GuardrailRefused,
     guard_texts,
 )
 from app.services.chat_tool_registry import CHAT_TOOLS
-from app.services.chat_turn_context import earlier_page_answers
 from app.services.chat_xlsx_service import ChatExportError as XlsxExportError
 from app.services.chat_xlsx_service import render_chat_xlsx
 from app.services.image_prompt_service import (
@@ -120,7 +75,6 @@ from app.services.media_authorization_service import (
     MediaAccessAction,
     load_authorized_media_asset,
 )
-from app.services.private_mode_service import effective_private_mode
 from app.services.model_access_service import (
     filter_models_for_subject,
     resolve_access_subject,
@@ -279,48 +233,6 @@ class ChatToolsIn(BaseModel):
     exchange_mail: bool = False
 
 
-class ExtensionPageSiteIn(BaseModel):
-    """A site whose page content the request carries: its host (``URL.hostname``), how many
-    characters of text, and how many screenshots."""
-
-    host: str = Field(..., min_length=1, max_length=253)
-    chars: int = Field(..., ge=0, le=MAX_PAGE_CHARS)
-    images: int = Field(0, ge=0, le=MAX_PAGE_IMAGES)
-
-
-class ExtensionPageContextIn(BaseModel):
-    sites: list[ExtensionPageSiteIn] = Field(..., min_length=1, max_length=MAX_PAGE_SITES)
-
-
-#: Tools one step of the browser agent may offer the model, and their size as JSON.
-MAX_BROWSER_TOOLS = 32
-MAX_BROWSER_TOOLS_BYTES = 32 * 1024
-
-
-class BrowserToolFunctionIn(BaseModel):
-    """One of the agent's tools as the OpenAI API describes a function: name, what it does, its arguments."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,64}$")
-    description: str = Field("", max_length=4000)
-    parameters: dict[str, Any] = Field(default_factory=lambda: {"type": "object", "properties": {}})
-
-    @field_validator("parameters")
-    @classmethod
-    def _an_object_schema(cls, value: dict[str, Any]) -> dict[str, Any]:
-        if value.get("type") != "object":
-            raise ValueError("A tool's parameters are a JSON schema of type object.")
-        return value
-
-
-class BrowserToolIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal["function"]
-    function: BrowserToolFunctionIn
-
-
 class ChatRequest(BaseModel):
     model: str | None = None
     messages: list[dict]
@@ -341,403 +253,12 @@ class ChatRequest(BaseModel):
     agent_version_id: str | None = None
     agent_auto_route: bool | None = None
     include_citations: bool | None = None
-    #: The browser extension's declaration of the pages in ``messages``; refused from anyone else.
-    extension_page_context: ExtensionPageContextIn | None = None
-    #: The browser extension agent's tools for this step; the reply streams the model's tool calls.
-    browser_tools: list[BrowserToolIn] | None = Field(None, min_length=1, max_length=MAX_BROWSER_TOOLS)
-    #: When this agent run began (epoch milliseconds), so an administrator's emergency
-    #: stop can end runs that started before it. Only the extension sends it.
-    browser_run_started_at: int | None = Field(None, ge=0, le=4_102_444_800_000)
-    browser_tool_choice: Literal["auto", "none", "required"] | None = None
-    #: The index of the last message of the agent conversation's settled part, which reads the same at the next
-    #: steps: marked for a provider whose prompt cache needs a marker. Only with browser_tools.
-    browser_cache_point: int | None = Field(None, ge=1, le=10_000)
-
-    @model_validator(mode="after")
-    def _browser_tools_shape(self) -> "ChatRequest":
-        if self.browser_tools is None:
-            if self.browser_tool_choice is not None:
-                raise ValueError("browser_tool_choice goes with browser_tools.")
-            if self.browser_cache_point is not None:
-                raise ValueError("browser_cache_point goes with browser_tools.")
-            return self
-        names = [tool.function.name for tool in self.browser_tools]
-        if len(set(names)) != len(names):
-            raise ValueError("Each browser tool needs a name of its own.")
-        size = len(json.dumps([tool.model_dump() for tool in self.browser_tools], separators=(",", ":")).encode())
-        if size > MAX_BROWSER_TOOLS_BYTES:
-            raise ValueError(f"The browser tools come to more than {MAX_BROWSER_TOOLS_BYTES // 1024} KB.")
-        return self
-
-
-#: Fields that hand a turn to an Agent Studio agent, which chooses its own model and tools.
-_AGENT_FIELDS = ("alpharouter", "agent_id", "agent_slug", "agent_version_id", "agent_auto_route", "include_citations")
-
-
-def _extension_session_id(request: Request) -> str | None:
-    return getattr(request.state, "extension_session_id", None)
-
-
-def _desktop_session_id(request: Request) -> str | None:
-    return getattr(request.state, "desktop_session_id", None)
-
-
-async def _package_version(db: AsyncSession, request: Request, settings: ExtensionSettings) -> str | None:
-    """The package this server hands out now, when the settings need it compared; else None."""
-    if not settings.require_newest_package:
-        return None
-    try:
-        build = await current_build(db, request_host=request.url.hostname, client_ip=resolve_client_ip(request))
-    except ExtensionUnavailable:
-        return None
-    return build.version
-
-
-def _client_app(request: Request) -> str:
-    if _desktop_session_id(request):
-        return DESKTOP_CLIENT_APP
-    if _extension_session_id(request):
-        return EXTENSION_CLIENT_APP
-    return CHAT_CLIENT_APP
-
-
-def _page_context_conflict(body: ChatRequest, tools: dict) -> str | None:
-    """Why the declared pages cannot go with the rest of this request, if they cannot.
-
-    An agent picks its own model, which the page-content list would never see;
-    tools could carry page text to a search engine or a fetched URL; a project
-    chat is read by teammates. The extension sends none of these with a page.
-    """
-    if any(getattr(body, key) is not None for key in _AGENT_FIELDS):
-        return "Pages cannot be shared with an agent."
-    if body.project_id:
-        return "Pages cannot be shared in a project chat."
-    if body.web_search or any(value is True for value in tools.values()):
-        return "Pages cannot be shared together with tools."
-    return None
-
-
-def _browser_tools_conflict(body: ChatRequest, tools: dict) -> str | None:
-    """Why the agent's tools cannot go with the rest of this request, if they cannot.
-
-    A step of the browser agent is one model call and nothing else: an Agent
-    Studio agent would choose its own model and tools, chat tools and Code
-    Interpreter would run beside the agent's, and a step is never saved to a
-    chat (the panel keeps the run; each step's reservation stands alone).
-    Pages reach the agent through its own tools, never as declared pages.
-    """
-    if any(getattr(body, key) is not None for key in _AGENT_FIELDS):
-        return "The browser agent cannot run with an Agent Studio agent."
-    if body.web_search or any(value is True for value in tools.values()):
-        return "The browser agent cannot use chat tools."
-    if body.extension_page_context is not None:
-        return "The browser agent reads pages with its own tools."
-    if (
-        body.persist_chat
-        or body.chat_session_id
-        or body.project_id
-        or body.user_message is not None
-        or body.assistant_client_message_id
-    ):
-        return "Browser agent steps are not saved to a chat."
-    return None
-
-
-#: Screenshots one agent step may carry, and how big each may be as a data URL. The
-#: most an administrator may keep in the conversation (MAX_SCREENSHOTS_KEPT) is held to it.
-MAX_AGENT_IMAGES = 4
-MAX_AGENT_IMAGE_BYTES = 1_500_000
-_AGENT_IMAGE_PREFIXES = ("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
-
-
-def _agent_image_parts(messages: list[dict]) -> list[str]:
-    """Every image part's URL in the step's messages, in order."""
-    found: list[str] = []
-    for message in messages:
-        content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, list):
-            continue
-        for part in content:
-            if not isinstance(part, dict):
-                continue
-            if part.get("type") in {"image_url", "image", "input_image"}:
-                image = part.get("image_url")
-                url = (
-                    image.get("url")
-                    if isinstance(image, dict)
-                    else image
-                    if isinstance(image, str)
-                    else part.get("url")
-                )
-                found.append(str(url or ""))
-    return found
-
-
-def check_runs_stopped(settings: ExtensionSettings, run_started_at: int | None) -> None:
-    """Refuse a step of a run the administrator stopped; raises HTTPException.
-
-    The stop names a moment: every run that began before it ends at its next
-    step. A run that does not say when it began is treated as older than any
-    stop, so an old extension cannot outlast one.
-    """
-    stopped_before = parse_timestamp(settings.stop_runs_before)
-    if stopped_before is None:
-        return
-    began = (
-        datetime.datetime.fromtimestamp(run_started_at / 1000, tz=datetime.UTC) if run_started_at is not None else None
-    )
-    if began is None or began < stopped_before:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "runs_stopped",
-                "message": "Your administrator stopped the browser agent's runs. Start a new one.",
-            },
-        )
-
-
-def check_agent_images(messages: list[dict], *, full_control: bool, vision: bool) -> None:
-    """Refuse screenshots an agent step may not carry; raises HTTPException.
-
-    Screenshots reach the model only under full control, only for a model that
-    reads images, only as bounded JPEG/PNG/WebP data URLs - and never from a
-    remote address, which the server would otherwise be asked to fetch.
-    """
-    images = _agent_image_parts(messages)
-    if not images:
-        return
-    if not full_control:
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "control_not_permitted", "message": "Screenshots need full control, which is not enabled."},
-        )
-    if not vision:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "model_not_vision",
-                "message": "This model cannot read screenshots. Choose a vision model.",
-            },
-        )
-    if len(images) > MAX_AGENT_IMAGES:
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "too_many_images", "message": f"At most {MAX_AGENT_IMAGES} screenshots per step."},
-        )
-    for url in images:
-        if not url.startswith(_AGENT_IMAGE_PREFIXES):
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "code": "image_not_inline",
-                    "message": "Screenshots must be inline JPEG, PNG or WebP data URLs.",
-                },
-            )
-        if len(url) > MAX_AGENT_IMAGE_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail={"code": "image_too_large", "message": "A screenshot is larger than the step allows."},
-            )
-
-
-async def _desktop_agent_tools(
-    db: AsyncSession,
-    request: Request,
-    body: ChatRequest,
-    payload: dict,
-    tools: dict,
-    user: User,
-) -> None:
-    if body.browser_tools is None:
-        return
-    conflict = _browser_tools_conflict(body, tools)
-    if conflict:
-        raise HTTPException(status_code=400, detail={"code": "browser_tools_conflict", "message": conflict})
-    permitted = await permitted_desktop_tools(db, user)
-    if DESKTOP_AGENT_TOOL not in permitted:
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "agent_not_permitted", "message": "The desktop agent is not enabled for your account."},
-        )
-    settings = await load_desktop_settings(db)
-    check_runs_stopped(settings, body.browser_run_started_at)
-    check_run_time(settings, body.browser_run_started_at)
-    model = await check_agent_model(db, model_ref=str(body.model or ""), settings=settings)
-    vision = model is not None and supports_vision(
-        external_id=model.external_id or "",
-        is_image_model=bool(getattr(model, "is_image_model", False)),
-        pricing_raw=model.pricing_raw,
-        provider_type=model.provider_type,
-    )
-    check_agent_images(
-        body.messages,
-        full_control=settings.full_control_enabled and DESKTOP_CONTROL_TOOL in permitted,
-        vision=vision,
-    )
-    if model is not None:
-        payload["model"] = f"model::{model.id}"
-        payload[MODEL_PINNED_BODY_KEY] = True
-    payload[BROWSER_TOOLS_BODY_KEY] = [tool.model_dump() for tool in body.browser_tools]
-    if body.browser_tool_choice is not None:
-        payload[BROWSER_TOOL_CHOICE_BODY_KEY] = body.browser_tool_choice
-    if body.browser_cache_point is not None and body.browser_cache_point < len(body.messages) - 1:
-        payload[BROWSER_CACHE_POINT_BODY_KEY] = body.browser_cache_point
-
-
-async def _browser_agent_tools(
-    db: AsyncSession,
-    request: Request,
-    body: ChatRequest,
-    payload: dict,
-    tools: dict,
-    user: User,
-) -> None:
-    """The agent's tools for this step, checked before anything is spent and handed to the turn.
-
-    Only a connected browser whose user may use the agent can offer them, and
-    only to a model the administrator's lists allow; the model is checked as
-    the turn will resolve it and then pinned in the payload.
-    """
-    if body.browser_tools is None:
-        return
-    if _desktop_session_id(request):
-        await _desktop_agent_tools(db, request, body, payload, tools, user)
-        return
-    if not _extension_session_id(request):
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "extension_only", "message": "Only the browser extension can offer browser tools."},
-        )
-    conflict = _browser_tools_conflict(body, tools)
-    if conflict:
-        raise HTTPException(status_code=400, detail={"code": "browser_tools_conflict", "message": conflict})
-    permitted = await permitted_extension_tools(db, user)
-    if AGENT_TOOL not in permitted:
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "agent_not_permitted", "message": "The browser agent is not enabled for your account."},
-        )
-    settings = await load_extension_settings(db)
-    check_runs_stopped(settings, body.browser_run_started_at)
-    try:
-        # The run's limits: its time, the person's runs today, and the package the browser runs.
-        check_run_time(settings, body.browser_run_started_at)
-        await check_daily_runs(db, settings, int(user.id))
-        await check_package_version(
-            db, settings, _extension_session_id(request), await _package_version(db, request, settings)
-        )
-        model = await check_agent_model(db, model_ref=str(body.model or ""), settings=settings)
-        # Where the step's pages and screenshots may go: the same rules the extension keeps, read off the step itself.
-        check_data_location(settings, model, body.messages, has_images=bool(_agent_image_parts(body.messages)))
-    except PageContextRefused as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
-    # Screenshots: only under full control, only to a model that reads images, and bounded.
-    vision = model is not None and supports_vision(
-        external_id=model.external_id or "",
-        is_image_model=bool(getattr(model, "is_image_model", False)),
-        pricing_raw=model.pricing_raw,
-        provider_type=model.provider_type,
-    )
-    check_agent_images(body.messages, full_control=settings.full_control and CONTROL_TOOL in permitted, vision=vision)
-    if model is not None:
-        payload["model"] = f"model::{model.id}"
-        payload[MODEL_PINNED_BODY_KEY] = True
-    payload[BROWSER_TOOLS_BODY_KEY] = [tool.model_dump() for tool in body.browser_tools]
-    if body.browser_tool_choice is not None:
-        payload[BROWSER_TOOL_CHOICE_BODY_KEY] = body.browser_tool_choice
-    if body.browser_cache_point is not None and body.browser_cache_point < len(body.messages) - 1:
-        payload[BROWSER_CACHE_POINT_BODY_KEY] = body.browser_cache_point
-    if settings.agent_reasoning != DEFAULT_AGENT_REASONING:
-        payload[BROWSER_REASONING_BODY_KEY] = settings.agent_reasoning
-
-
-async def _project_chat_conflict(db: AsyncSession, chat_session_id: str | None) -> str | None:
-    """A project chat is read by teammates, whether the request names the project or only the chat."""
-    sid = (chat_session_id or "").strip()
-    if not sid:
-        return None
-    project_id = (await db.execute(select(ChatSession.project_id).where(ChatSession.id == sid))).scalar_one_or_none()
-    return "Pages cannot be shared in a project chat." if project_id else None
-
-
-async def _declared_page_shares(
-    db: AsyncSession,
-    request: Request,
-    body: ChatRequest,
-    payload: dict,
-    tools: dict,
-) -> list[PageShare]:
-    """The pages the extension says it sent, checked against the admin's rules before anything is spent.
-
-    The model is checked as the turn will resolve it and then pinned in the
-    payload, so the turn goes to exactly the model that was checked.
-    """
-    context = body.extension_page_context
-    if context is None:
-        return []
-    if not _extension_session_id(request):
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "extension_only", "message": "Only the browser extension can share pages."},
-        )
-    conflict = _page_context_conflict(body, tools) or await _project_chat_conflict(db, body.chat_session_id)
-    if conflict:
-        raise HTTPException(status_code=400, detail={"code": "page_context_conflict", "message": conflict})
-    try:
-        shares = page_shares((site.host, site.chars, site.images) for site in context.sites)
-        model = await check_page_shares(
-            db,
-            shares,
-            model_ref=str(body.model or ""),
-            settings=await load_extension_settings(db),
-        )
-    except PageContextRefused as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
-    if model is not None:
-        payload["model"] = f"model::{model.id}"
-        payload[MODEL_PINNED_BODY_KEY] = True
-    return shares
-
-
-#: What a turn in a chat with an earlier answer about a page is told when its model may not have page content.
-PAGE_CHAT_NOT_FOR_MODEL = (
-    "This chat holds an answer about a page shared from the browser extension, and your administrator "
-    "does not allow page content to be sent to this model. Choose another model."
-)
-
-
-async def _page_chat_model(db: AsyncSession, body: ChatRequest, payload: dict) -> None:
-    """Hold a turn in a chat that already holds an answer about a shared page to the page-content models.
-
-    The earlier answer can restate the page, so every later turn carries page
-    content whether or not it declares any, in the extension or the web app.
-    Checked before anything is spent, and the checked model pinned in the
-    payload, as for declared pages.
-    """
-    if not body.chat_session_id:
-        return
-    settings = await load_extension_settings(db)
-    if not settings.page_content_models:
-        return
-    marked, _sites = await earlier_page_answers(db, body.chat_session_id)
-    if not marked:
-        return
-    try:
-        model = await check_page_content_model(
-            db, model_ref=str(body.model or ""), settings=settings, message=PAGE_CHAT_NOT_FOR_MODEL
-        )
-    except PageContextRefused as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
-    if model is not None:
-        payload["model"] = f"model::{model.id}"
-        payload[MODEL_PINNED_BODY_KEY] = True
 
 
 class ChatTitleIn(BaseModel):
     model: str
     messages: list[dict]
-    #: The chat being titled, so a chat that holds an answer about a shared page is titled only by a model
-    #: that may have page content.
+    #: The chat being titled, for Feature Access.
     chat_session_id: str | None = Field(None, max_length=64)
     #: The project of a project chat not stored yet, so Feature Access can tell it from a personal one.
     project_id: str | None = Field(None, max_length=64)
@@ -816,7 +337,7 @@ async def chat_session_title(
         user,
         body.model,
         body.messages,
-        client_app=_client_app(request),
+        client_app=CHAT_CLIENT_APP,
         chat_session_id=body.chat_session_id,
     )
     return {"title": title}
@@ -877,7 +398,7 @@ async def chat_completions(
     user: User = Depends(require_active_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # A project chat needs Projects, any other web chat needs Chat; the extension has its own access.
+    # A project chat needs Projects, any other web chat needs Chat.
     # A turn with a project id but no stored chat is a project turn only when it is saved there.
     await require_chat_feature_for(
         db,
@@ -921,15 +442,7 @@ async def chat_completions(
             messages=list(body.messages),
             history_from_sequence=body.history_from_sequence,
         )
-    if _extension_session_id(request) or _desktop_session_id(request):
-        payload[VIA_EXTENSION_BODY_KEY] = True
-    client_app = _client_app(request)
-    await _browser_agent_tools(db, request, body, payload, tools, user)
-    shares = await _declared_page_shares(db, request, body, payload, tools)
-    if shares:
-        payload[PAGE_CONTEXT_BODY_KEY] = [share.host for share in shares]
-    else:
-        await _page_chat_model(db, body, payload)
+    client_app = CHAT_CLIENT_APP
     user_id = int(user.id)
     try:
         resolved = await preflight_stream_chat(
@@ -942,19 +455,6 @@ async def chat_completions(
         )
     except GuardrailRefused as refused:
         raise await _refused_turn(db, user_id, payload, refused) from None
-    if shares:
-        # Only once the turn is going ahead: a refused request shared nothing.
-        db.add_all(
-            page_share_events(
-                shares,
-                user=user,
-                ip=resolve_client_ip(request),
-                session_id=_extension_session_id(request),
-                model=resolved.ai_model,
-                model_ref=str(payload.get("model") or ""),
-                private=effective_private_mode(payload),
-            )
-        )
     try:
         await db.commit()
     except BaseException:

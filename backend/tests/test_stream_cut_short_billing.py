@@ -4,9 +4,7 @@ When the client goes away, uvicorn cancels the response task: the stream gets
 CancelledError at an await, or GeneratorExit at a yield when the generator is
 closed. Providers report usage in a stream's last chunk, and both handlers used
 to book the attempt in flight without estimating its tokens, so it was priced
-at nothing: stopping a reply just before that last chunk made it free, and so
-did stopping one of the browser agent's steps, whose tool calls are all it
-generates.
+at nothing: stopping a reply just before that last chunk made it free.
 
 The provider is faked with LiteLLM stream chunks that carry no usage. The turn,
 its settlement and its budget hold are real, on the test database.
@@ -19,7 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from litellm.types.utils import ChatCompletionDeltaToolCall, Delta, Function, ModelResponseStream, StreamingChoices
+from litellm.types.utils import Delta, ModelResponseStream, StreamingChoices
 from sqlalchemy import select
 
 from app.models.budget import BudgetPlan, PlanAssignment
@@ -31,20 +29,8 @@ from app.models.model_catalog import AIModel
 from app.models.user import User
 from app.services import chat_turn_context, proxy_service, turn_settlement
 from app.services.budget_reservation_service import reserve
-from app.services.chat_markers import BROWSER_TOOLS_BODY_KEY
 from app.services.provider_stream import ProviderAttempt
 from app.services.secret_crypto import encrypt_secret
-
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "click",
-            "description": "Click the element with this ref.",
-            "parameters": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]},
-        },
-    }
-]
 
 
 def _chunk(delta: Delta) -> ModelResponseStream:
@@ -55,30 +41,9 @@ def _text(content: str) -> ModelResponseStream:
     return _chunk(Delta(content=content))
 
 
-def _call(*, call_id: str | None = None, name: str | None = None, arguments: str = "") -> ModelResponseStream:
-    return _chunk(
-        Delta(
-            content=None,
-            tool_calls=[
-                ChatCompletionDeltaToolCall(
-                    id=call_id,
-                    type="function" if call_id else None,
-                    index=0,
-                    function=Function(name=name, arguments=arguments),
-                )
-            ],
-        )
-    )
-
-
 #: Each reply streams more than a client reads before it goes away, and never its usage.
 REPLIES = {
     "words": [_text("Once upon a time, "), _text("a budget was spent "), *[_text("and spent ") for _ in range(20)]],
-    "tool calls": [
-        _call(call_id="call_1", name="click"),
-        _call(arguments='{"ref":'),
-        *[_call(arguments=" ") for _ in range(20)],
-    ],
 }
 
 
@@ -163,8 +128,6 @@ def _stream(turn: SimpleNamespace, reply: str):
     request.headers = {}
     request.is_disconnected = AsyncMock(return_value=False)
     body: dict = {"model": f"model::{turn.model.id}", "messages": [{"role": "user", "content": "Tell me a story."}]}
-    if reply == "tool calls":
-        body[BROWSER_TOOLS_BODY_KEY] = TOOLS
     resolved = SimpleNamespace(
         ai_model=turn.model,
         api_key="sk-test",
@@ -221,7 +184,7 @@ async def _settlement(session_factory, turn: SimpleNamespace) -> SimpleNamespace
         )
 
 
-@pytest.mark.parametrize("reply", ["words", "tool calls"])
+@pytest.mark.parametrize("reply", ["words"])
 @pytest.mark.parametrize(
     ("cut_short", "error_code"),
     [(_cancel_mid_stream, "cancelled"), (_close_mid_stream, "client_disconnected")],

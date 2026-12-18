@@ -17,8 +17,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const FRONTEND = join(__dirname, "..");
-const ROOTS = ["src", "extension", "scripts"];
-const SKIPPED = new Set(["node_modules", "dist", "dist-extension"]);
+const ROOTS = ["src", "scripts"];
+const SKIPPED = new Set(["node_modules", "dist"]);
 const INDEXES = ["index.tsx", "index.ts", "index.jsx", "index.mts", "index.mjs", "index.js"];
 
 type Entry = { name: string; isDirectory: boolean };

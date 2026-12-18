@@ -123,54 +123,6 @@ CHAT_TOOLS: tuple[ChatToolSpec, ...] = (
         description="Do not store this conversation",
         icon="lock",
     ),
-    # The browser extension: connecting it, downloading it and every request
-    # it makes. Public like the rest - restricting it is how an administrator
-    # keeps the extension away from a role or a group.
-    ChatToolSpec(
-        key="browser_extension",
-        title="Browser Extension",
-        description="Use Alpharouter from the browser side panel",
-        icon="puzzle",
-    ),
-    # The extension's agent clicks and types in the user's own signed-in tabs.
-    # Nobody has it until an administrator grants it.
-    ChatToolSpec(
-        key="browser_agent",
-        title="Browser Agent",
-        description="Let the extension click and type in web pages",
-        icon="cursor",
-        default_access=ACCESS_PRIVATE,
-    ),
-    # Full control: the agent drives the page with a real mouse and keyboard and
-    # sees it in screenshots. It means nothing without Browser Agent, and the
-    # admin's full-control switch has to be on as well.
-    ChatToolSpec(
-        key="browser_control",
-        title="Browser Control",
-        description="Let the extension's agent use a real mouse and keyboard, and see the page",
-        icon="cursor",
-        default_access=ACCESS_PRIVATE,
-    ),
-    ChatToolSpec(
-        key="desktop_app",
-        title="Desktop App",
-        description="Use Alpharouter from the Windows desktop app",
-        icon="puzzle",
-    ),
-    ChatToolSpec(
-        key="desktop_agent",
-        title="Desktop Agent",
-        description="Let the desktop app act on your computer",
-        icon="cursor",
-        default_access=ACCESS_PRIVATE,
-    ),
-    ChatToolSpec(
-        key="desktop_control",
-        title="Desktop Control",
-        description="Full mouse, keyboard and screen control from the desktop agent",
-        icon="cursor",
-        default_access=ACCESS_PRIVATE,
-    ),
     # A person's Exchange mailbox in the chat: read, search, summarise, draft, find a meeting time. Connected
     # from Connections, never from the composer's tools menu, and only for accounts that sign in with Active
     # Directory; the Exchange EWS page decides the rest. Public: the feature itself is off until turned on.

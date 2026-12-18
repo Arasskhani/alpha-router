@@ -1193,10 +1193,6 @@ export const docSections: DocSection[] = [
               </td>
             </tr>
             <tr>
-              <td>Browser extension</td>
-              <td>Turns sent from the extension, including pages shared from the browser, and the agent&apos;s review model.</td>
-            </tr>
-            <tr>
               <td>Gateway</td>
               <td>Requests to <code>/v1</code> with an API key, embeddings included.</td>
             </tr>
@@ -1233,7 +1229,7 @@ export const docSections: DocSection[] = [
               <td>Route</td>
               <td>
                 The turn goes to the model you name — normally one on an <em>Internal</em> connection — instead of the
-                one chosen. Chat, attached files, extension and Gateway only. An Agent&apos;s turn, and a match found
+                one chosen. Chat, attached files and Gateway only. An Agent&apos;s turn, and a match found
                 in the context, are blocked instead (their model cannot change mid-turn).
               </td>
             </tr>
@@ -1377,7 +1373,7 @@ export const docSections: DocSection[] = [
             <tr>
               <td>Chat experience</td>
               <td>
-                Chat Tools, Code Interpreter, Browser Extension, <strong>Desktop App</strong>, Feature Access, Memory
+                Chat Tools, Code Interpreter, Feature Access, Memory
               </td>
             </tr>
             <tr>
@@ -2343,7 +2339,7 @@ export const docSections: DocSection[] = [
             <li>What the person does (open, reply, resolve) is in the ticket&apos;s thread, not in Admin Logs.</li>
             <li>
               Not part of Tickets: SLA timers, canned replies, replying by email, satisfaction ratings, merging tickets,
-              teams, Slack or Teams webhooks, and a link in the browser extension.
+              teams, and Slack or Teams webhooks.
             </li>
           </ul>
         </Warn>
@@ -3109,9 +3105,8 @@ export const docSections: DocSection[] = [
         <h2>Chat Tools</h2>
         <p>
           Path: <code>/admin/chat-tools</code>.           Each tool the chat composer can offer — web search, web fetch, image,
-          video and speech generation, voice messages, Code Interpreter, Private Mode — and the browser extension and
-          its agent (see <a href="#admin-browser-extension">Browser extension</a>), the Windows desktop app (see{" "}
-          <a href="#admin-desktop-app">Desktop app</a>), and who in the organization may use each.
+          video and speech generation, voice messages, Code Interpreter, Private Mode — and who in the organization may use
+          each.
         </p>
         <h3>How access is decided</h3>
         <ul>
@@ -3169,546 +3164,6 @@ export const docSections: DocSection[] = [
           <code>chat_tool_access_changed</code>, and is visible in{" "}
           <a href="#admin-activity-logs">Admin Logs</a>.
         </p>
-      </>
-    ),
-  },
-  {
-    id: "admin-browser-extension",
-    title: "Browser extension",
-    group: "Chat experience",
-    content: (
-      <>
-        <h2>Browser extension</h2>
-        <p>
-          The Alpharouter extension for Chrome and Edge puts chat in the browser&apos;s side panel, lets people ask
-          about the pages they are on, and — for the people you allow — runs a browser agent that clicks and types
-          in their tabs. Each installation hands out its own copy, signed with its own key, and a copy works only
-          with the server it came from.
-        </p>
-        <h3>Who may use it</h3>
-        <p>
-          Two entries in <a href="#admin-chat-tools">Chat Tools</a> decide, with the usual editor and rules:
-        </p>
-        <ul>
-          <li>
-            <strong>Browser Extension</strong> — downloading it, connecting a browser, and every call a connected
-            browser makes. Open by default, like the other tools. Restricting it for someone keeps their browser
-            connected but refuses its calls until access comes back.
-          </li>
-          <li>
-            <strong>Browser Agent</strong> — the agent. <strong>Nobody has it</strong> until you grant it, and it
-            means nothing without the first.
-          </li>
-          <li>
-            <strong>Browser Control</strong> — full control: a real mouse and keyboard, and screenshots (below).{" "}
-            <strong>Nobody has it</strong> until you grant it; it needs Browser Agent and the Full control setting.
-          </li>
-        </ul>
-        <p>
-          <a href="#admin-feature-access">Feature Access</a> has a <strong>Browser extension</strong> section too, set
-          by user, group or department like Chat or Projects. Closed for someone, it refuses the extension the same way
-          as the Browser Extension entry, on top of it.
-        </p>
-        <h3>Right now</h3>
-        <p>
-          Path: <code>/admin/browser-extension</code>, under <strong>Chat experience</strong>. The page opens on six
-          tiles — whether the extension is on, whether full control is on, how many browsers are connected (and how
-          many of those run an older package), how many agent runs there have been today, how many actions were
-          refused today, and which package version this server hands out. The tiles read the same rows as Admin Logs,
-          so they answer &ldquo;is anything happening right now&rdquo; without a search.
-        </p>
-        <p>Two operations sit beneath them, for when the answer is not the one you wanted:</p>
-        <ul>
-          <li>
-            <strong>Stop all agent runs now</strong> — every run under way ends at its next step, and the person is
-            told their administrator stopped it. It records a moment, not a switch: a run started after it is
-            unaffected, and there is nothing to turn back on. Audited as <code>extension_runs_stopped</code>.
-          </li>
-          <li>
-            <strong>Disconnect all browsers</strong> — every connected browser is signed out. People connect again
-            from the extension&apos;s side panel, so use it when tokens may have gone astray rather than to pause the
-            extension (the on/off setting below is the pause). Audited as <code>extension_disconnected_all</code>.
-          </li>
-        </ul>
-        <p>
-          Both need write access to Chat Tools; a read-only administrator sees the tiles without the buttons.
-        </p>
-        <h3>Settings</h3>
-        <p>
-          The rest of the same page. Every save is audited as <code>extension_settings_updated</code>.
-        </p>
-        <DocsTable>
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>What it decides</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Site access</td>
-              <td>
-                <strong>Per site</strong> (the browser asks the person the first time a site is used) or{" "}
-                <strong>All sites</strong> (granted at install, which a Group Policy install does silently). It
-                changes the extension&apos;s permissions, so it gives the package a new version, and policy-installed
-                copies update to it.
-              </td>
-            </tr>
-            <tr>
-              <td>Allowed and blocked sites</td>
-              <td>
-                Host patterns: <code>example.com</code>, or <code>*.example.com</code> for the domain and its
-                subdomains. Blocked always wins; a non-empty allow list shuts out every other site except this
-                server. The agent never works on any address of this server&apos;s host, on any port - the browser
-                sends the session cookie to all of them. The extension checks the rules before it reads or does
-                anything, and the server checks every page a request declares again.
-              </td>
-            </tr>
-            <tr>
-              <td>Models that may receive page content</td>
-              <td>None selected: any model the person may use.</td>
-            </tr>
-            <tr>
-              <td>Models the agent may use</td>
-              <td>
-                None selected: the models that passed the <em>browser_control</em> probe (below), and any model
-                while none has. The agent sends what it reads on pages to its model, so its model must also be
-                allowed page content: the two lists together decide. The panel&apos;s Agent tab lists only these,
-                and the server refuses a step for another model (<code>agent_model_not_allowed</code>).{" "}
-                <strong>Auto Router</strong> is never the agent&apos;s, whatever the lists say: it would pick
-                another model at each step, one that may not read images or call tools.{" "}
-                <strong>Recommended agent model</strong> (one of these) is chosen for people in the Agent tab and
-                marked <em>(recommended)</em>; with none set, the model that did best in the probe.
-              </td>
-            </tr>
-            <tr>
-              <td>Most steps per task</td>
-              <td>5 to 100 (default 25): one step is one model call.</td>
-            </tr>
-            <tr>
-              <td>Auto mode and review model</td>
-              <td>
-                Auto mode lets the agent act on allowed sites without asking; the review model checks each action
-                against the person&apos;s task and asks them whenever it is not sure. Sensitive actions always ask:
-                sending, deleting, Enter in a message box, a control with no name, another site, and a site a page
-                moved the tab to by itself (even reading it). An action too long for the review model to see whole
-                goes to the person too. The review model must be one of the page-content models when that list is
-                set. Reviews are billed to the person. A reasoning model works as a reviewer: it gets room to think
-                (1,024 tokens) and 15 seconds to answer, and an allow is remembered for the same action on the same
-                site for the rest of the run (a <em>Next</em> pressed page after page is reviewed once). Under full
-                control the panel sends a crop of the page around the target only to a review model that reads
-                images.
-              </td>
-            </tr>
-            <tr>
-              <td>Full control</td>
-              <td>
-                Off by default. On, the agent may drive the page with a real mouse and keyboard through Chrome&apos;s
-                debugger, and see it in screenshots - for people who also have Browser Control and choose a model
-                that reads images. It adds the <code>debugger</code> permission to the package (Chrome does not
-                allow that one as optional), so the package gets a new version and people load it again; Chrome
-                shows its &quot;started debugging this browser&quot; bar while the agent runs. A click is judged by
-                what is under the point and typing by the focused field, with the same rules and approvals as
-                every other action. Screenshots go only to the model, at most four per step as inline images, and
-                are never stored; the page-content model list covers them. The agent falls back to ordinary
-                actions, and says so, if Chrome refuses the attach - an <code>ExtensionSettings</code> policy with{" "}
-                <code>runtime_blocked_hosts</code> for this extension (Chrome 155+), <code>DisableScreenshots</code>,
-                or a data-loss-prevention screenshot rule.
-              </td>
-            </tr>
-            <tr>
-              <td>Always on, not settings</td>
-              <td>
-                What a person sees of a run is fixed, so that no configuration can make the agent work unseen: the
-                banner with Stop on every page it works on; under full control, the cursor that moves to each
-                target, the coloured border (cyan working, amber waiting for the person, grey paused, red on an
-                error) and Chrome&apos;s debugging bar; the coloured dot on the toolbar button for the length of a
-                run; and the <strong>take-over pause</strong> - a click, key or scroll of the person&apos;s own on
-                the page holds the run until they press Resume, on the banner or in the panel, and the agent
-                judges the page afresh before it goes on. The tab a run works in, the person&apos;s own included,
-                joins the <strong>Alpharouter</strong> tab group and carries the coloured border from the first step,
-                in every mode, and both are put back when the run ends. Also fixed, so that no page or model can hang a run:
-                a page gets 15 seconds to answer each call (then the agent is told it did not answer); a model
-                step is dropped after 90 seconds without a byte (and tried once more), or 4 minutes in all; the
-                page&apos;s own dialogs are answered as they open (see <em>Always ask before</em>); and Stop ends
-                a run at once, whatever it waits on. The banner is a small pill at the top centre that takes a
-                click only on its own Stop and Resume, and is left out of screenshots.
-              </td>
-            </tr>
-            <tr>
-              <td>People may trust a site for the agent</td>
-              <td>
-                On by default. A person may choose <strong>Always allow on</strong> <em>site</em> on an approval card
-                for an ordinary action: the agent&apos;s ordinary actions on that site then go ahead in their runs
-                without a card or a review, until they remove it. It never covers what always asks or what is refused,
-                and the list stays in their browser. Off, nobody&apos;s trusted sites count and the button is gone.
-                Separately, every card about sending a form, a download, an upload or a page&apos;s question offers{" "}
-                <em>for this run</em> on that site (never for sending a message or deleting); step events record
-                these as <code>user_run</code> and <code>user_trusted</code>.
-              </td>
-            </tr>
-            <tr>
-              <td>Extension on for the organization</td>
-              <td>
-                On by default. Off stops the extension for everyone at once and refuses new connections, whatever the
-                Chat Tools grants say — a single switch for a pause or an incident.
-              </td>
-            </tr>
-            <tr>
-              <td>Read-only sites</td>
-              <td>
-                The agent reads these and never acts on them: it may look, scroll and screenshot, but every click,
-                keystroke and form is refused. For a dashboard or a record system people should not have changed for
-                them.
-              </td>
-            </tr>
-            <tr>
-              <td>Protected sites</td>
-              <td>
-                The agent never acts here at all, and the refusal says so. For payment gateways and banks (e.g.{" "}
-                <code>*.shaparak.ir</code>) — anything that must stay the person&apos;s own. Reading is still allowed;
-                acting, and sending a form to one of these, is not.
-              </td>
-            </tr>
-            <tr>
-              <td>Data location (full control)</td>
-              <td>
-                <strong>Internal sites</strong> are the organization&apos;s own (e.g. <code>*.corp.example</code>).
-                Their pages and screenshots go only to models <em>inside the organization</em>: the{" "}
-                <strong>models that may see internal sites</strong>, plus every model on a{" "}
-                <strong>connection inside the organization</strong> (a tick per connection; one whose address is
-                private — 10.x, 172.16–31.x, 192.168.x, localhost, a single-word intranet name — is marked as looking
-                internal, for you to confirm). With neither set, any model. <strong>Models that may see
-                screenshots</strong> limits which models get an image of any site at all; a model not on it works
-                from the page&apos;s text and references. <strong>Screenshots of other sites may go to models
-                outside the organization</strong>, on by default: off, every screenshot stays with the models inside.
-                The extension enforces all of this, and the server re-checks each agent step it is sent — the sites
-                its page content names and whether it carries screenshots — and refuses what the rules do not allow
-                (<code>internal_site_not_allowed</code>, <code>screenshots_not_allowed</code>).
-              </td>
-            </tr>
-            <tr>
-              <td>The browser_control probe</td>
-              <td>
-                Before a model is trusted with screenshots, <strong>Run probe</strong> beside it shows the model
-                three made-up pages — three look-alike buttons each, placed differently every time — and asks it,
-                with the agent&apos;s own <code>computer</code> tool, to click the one labelled <em>Continue</em>. A
-                trial passes when the click lands inside that button; the probe passes with two of three, and only
-                if the model answered every trial with a tool call at all. A model that reads no images is not
-                asked. The result (<code>POST /api/admin/extension/probe/model::&lt;id&gt;</code>) is kept per model
-                and shown in the table; each run costs three small vision calls, billed to the administrator, and is
-                recorded as <code>extension_model_probed</code>. The table lists the agent&apos;s models first
-                (marked <em>Agent</em>), then those that passed, failed and were never probed, and shows ten until{" "}
-                <strong>Show all</strong>; a search box and the <em>All / Passed / Failed / Not probed</em> filter,
-                with their counts, narrow a long list.
-              </td>
-            </tr>
-            <tr>
-              <td>Modes and limits per run</td>
-              <td>
-                <strong>Plan mode</strong> can be turned off (Ask is always offered; Auto is its own switch above), and
-                the <strong>default mode</strong> is what a run starts in unless the person chose another that is
-                on — Plan by default; changing it overrides the choice people saved before.{" "}
-                <strong>Agent reasoning</strong> (provider default): <em>Low</em> or <em>Medium</em> asks a model that
-                reasons to think less at each step — quicker, cheaper steps; models that do not reason are unaffected.
-                Low suits most browsing tasks. <strong>Most minutes per task</strong> (20): a run past it ends before its next
-                step, and the server refuses a step of a run that is two minutes past it (<code>run_too_long</code>).{" "}
-                <strong>Most tabs per task</strong> (10): the agent is told when it cannot open another.{" "}
-                <strong>Runs per person per day</strong> (empty: no limit): counted from the runs in Admin Logs by
-                UTC day; past it, no step is served (<code>daily_runs_reached</code>) until the next day. Screenshots:
-                the <strong>longest side</strong> (1280 px, 800–1600) and how many of the latest are{" "}
-                <strong>kept</strong> in the conversation (3, 1–4: a step carries at most four images); the rest are
-                replaced by a note, so a long run stays affordable, and the latest full screenshot is always kept,
-                however many zooms came after it. <strong>A screenshot after every change</strong> (on): under full
-                control, each step that clicked, typed, pressed a key, dragged, scrolled or went to a page ends with
-                a fresh screenshot, taken like any other (never of a site the person has not allowed, never where
-                the rules keep screenshots from a model), so the model sees what its actions did; turn it off to
-                send fewer images.
-              </td>
-            </tr>
-            <tr>
-              <td>Package</td>
-              <td>
-                <strong>Require the newest package for the agent</strong> (off): on, a browser that reports an older
-                package than this server hands out — or none — gets no agent step (<code>package_outdated</code>)
-                until the person loads the new package; chat and page questions still work. <strong>Minimum browser
-                version</strong> (116, the extension&apos;s own): raising it puts the number in the package&apos;s
-                manifest, so an older Chrome or Edge will not load it; like every change to the package, it releases
-                a new version.
-              </td>
-            </tr>
-            <tr>
-              <td>Privacy and audit</td>
-              <td>
-                <strong>Save finished runs to the person&apos;s chat history</strong> (on): the extension sends the
-                task, how the run ended, its summary and the step list as the panel showed them to{" "}
-                <code>POST /api/extension/runs</code>, which takes nothing else, and the server makes a chat of two
-                messages (its <code>tools</code> field says <code>browser_agent</code>); page text, screenshots and
-                what was typed have no field to arrive in. <strong>People may mark a run private</strong> (on): with
-                Private Mode, the panel offers a <em>Private run</em> tick, and such a run is never sent; its steps
-                still reach Admin Logs. Fixed: screenshots, page
-                text, what the agent typed and code are never stored anywhere, and Admin Logs holds the site as a
-                host, never a page&apos;s full address. How long the rows stay is the retention policy&apos;s.
-              </td>
-            </tr>
-            <tr>
-              <td>Always ask before</td>
-              <td>
-                Seven cases, each on by default, that you can relax so the agent does them as ordinary actions (in
-                Auto mode, still checked by the reviewer): sending messages and emails, submitting forms, deleting,
-                going to another site, downloads, uploads, and the page&apos;s confirm/prompt dialogs. What is{" "}
-                <em>fixed</em> and cannot be relaxed: payments and trades, creating accounts, deleting for good,
-                downloading a program, identity and card fields, giving a program access to an account (OAuth consent),
-                changing what keeps an account safe, typing personal details, and CAPTCHAs — these always ask or are
-                refused. So do a card number, a bank account number (IBAN or Sheba) or a national ID in the text the
-                agent would type, into any field (refused), a short number typed where the page asks for a code, an{" "}
-                <em>Upgrade</em>, <em>Subscribe</em> or <em>Start free trial</em> button, and a one-letter key
-                outside a text field, which sites use as shortcuts (these ask). Labels are read as a whole, in
-                English and Persian, so a <em>Sign in | Register</em> link or a bare <em>لغو</em> is an ordinary
-                click. Text on a page that reads like instructions to the agent also forces the next change to ask.
-                In Ask mode, the card for an ordinary action offers <strong>Allow on</strong> <em>site</em>{" "}
-                <strong>for this run</strong>: the rest of that run does such actions on that site without asking.
-                It never covers what always asks or what is fixed, and it ends with the run.
-              </td>
-            </tr>
-          </tbody>
-        </DocsTable>
-        <h3>Handing it out</h3>
-        <ul>
-          <li>
-            People download it from <strong>Settings → Extension</strong>, which shows the install steps.
-          </li>
-          <li>
-            <strong>
-              <code>FRONTEND_URL</code> must be the address people use for this server
-            </strong>
-            : every copy talks to it, and the update address is built from it. The download is refused while it is
-            a loopback address and the request comes from elsewhere.
-          </li>
-          <li>
-            <strong>Group Policy.</strong> Settings → Extension shows IT the extension ID, the update URL and the
-            policy value <code>&lt;id&gt;;&lt;update URL&gt;</code> for <code>ExtensionInstallForcelist</code>{" "}
-            (Chrome: Google Chrome → Extensions; Edge: Microsoft Edge → Extensions). Browsers then install it from{" "}
-            <code>/extension/update.xml</code> and <code>/extension/alpharouter.crx</code> and keep it current.
-            Those two addresses are public on purpose — the browsers&apos; updaters have no session — and carry
-            nothing secret. Serve them over HTTPS.
-          </li>
-        </ul>
-        <h3>The signing key</h3>
-        <p>
-          The key is created once, the first time it is needed, and kept in the database encrypted with{" "}
-          <code>DATA_ENCRYPTION_KEY</code>; database backups carry it. The extension&apos;s ID comes from it, so it
-          must never change: a new key would be a new extension, and every copy already installed would stop being
-          this server&apos;s.
-        </p>
-        <Warn>
-          If <code>DATA_ENCRYPTION_KEY</code> changes, the card shows the key as unreadable and nothing is handed
-          out. Put the previous <code>DATA_ENCRYPTION_KEY</code> back. Do not delete the stored key to make a new
-          one.
-        </Warn>
-        <h3>Connections</h3>
-        <ul>
-          <li>
-            A browser connects through a consent page in the person&apos;s own session. Its tokens are random,
-            stored only as hashes, and good only for the extension&apos;s own calls: chat, the person&apos;s chat
-            history and its own endpoints, never settings, keys or administration.
-          </li>
-          <li>
-            The access token lasts an hour; the refresh token rotates on use, and reusing an old one ends the
-            connection (<code>extension_session_revoked</code>). A connection unused for 30 days ends, and none lasts
-            beyond 180 days.
-          </li>
-          <li>
-            Signing out, a forced sign-out and a deleted account end every connection of the account. People see
-            and disconnect their browsers in Settings → Extension. Connecting and disconnecting are audited (
-            <code>extension_connected</code>, <code>extension_disconnected</code>).
-          </li>
-        </ul>
-        <h3>What the server enforces</h3>
-        <ul>
-          <li>
-            A question that carries pages declares each site: the site rules and the page-content list are checked
-            on the model as the turn will resolve it, before anything is spent. Such a turn — and any later turn of
-            the same chat — gets no memory, work profile or project context, and nothing is learned from it.
-          </li>
-          <li>
-            An agent step is a chat completion with the agent&apos;s tools, accepted only from a connected browser
-            whose owner has Browser Agent, only for a model both lists allow (never Auto Router), never together
-            with an Agent Studio agent, chat tools, Code Interpreter or a saved chat, and never saved to history.
-            Its tool calls are billed as output.
-          </li>
-          <li>
-            A step&apos;s instructions and tools are marked for the provider&apos;s prompt cache (a long run pays
-            for them once), and a step is never kept in the response cache, since it carries what the agent
-            types. A model that thinks before its first token gets an SSE keep-alive comment every 15 seconds, so
-            no proxy closes the quiet connection. When the provider refuses a streamed step before any of it reached
-            the browser, it is asked once more whole; if it refuses again, the panel shows the provider&apos;s own reason (no endpoint for tools or
-            images, a context that is too long) rather than a generic error.
-          </li>
-          <li>
-            Limits: the generation limit per person (<code>GENERATION_RATE_LIMIT_PER_MIN</code>, 60 a minute by
-            default — the agent waits and tries again), and 120 event reports and 60 reviews a minute per connected
-            browser. Connecting and refreshing: 10 refreshes a minute per browser; from one address, failures past
-            60 a minute are answered 429 (valid requests still go through), and nothing past 1,200 requests a
-            minute is served.
-          </li>
-        </ul>
-        <h3>What the model is told</h3>
-        <ul>
-          <li>
-            Where the run starts: the tab&apos;s title and address, and how much of the page the window shows.
-          </li>
-          <li>
-            After each action: what it hit, where the keyboard is now and what that field holds (never a password,
-            card or code field&apos;s), the page it went to, what the page announced in its alerts and dialogs, and
-            how far a list scrolled. The page&apos;s words go inside the run&apos;s page tags, as data; the
-            agent&apos;s own notes (what was done, why something was refused, what to do next) stay outside them.
-          </li>
-          <li>
-            The outline (<code>read_page</code>) puts an open dialog first, then the part of the page the keyboard
-            is in, then what is in the window, then the rest, with each element&apos;s state (focused, expanded,
-            selected, invalid, required); a long page comes in parts. <code>find</code> gives the best matches first.
-          </li>
-          <li>
-            A reference that names something else by the time it is used is not acted on — unless exactly one
-            element is still what it named, and then the action goes there and says so. When one action of a step
-            does not go through, the rest of that step is skipped. Keys are read the same way by the rules and the
-            keyboard, whatever the model calls them (<em>Return</em>, <em>Page_Down</em>, <em>super</em>).
-          </li>
-        </ul>
-        <h3>What is recorded</h3>
-        <p>
-          <a href="#admin-activity-logs">Admin Logs</a> has a <strong>Browser extension</strong> trail:
-        </p>
-        <ul>
-          <li>
-            <code>page_context</code> — pages shared with a model, one row per site: who, from which browser, how
-            much text, how many screenshots, which model, and whether the chat was private. Never the text.
-          </li>
-          <li>
-            <code>agent_step</code> — each action of the agent: the tool, the site, how it ended (<code>ok</code>,{" "}
-            <code>blocked</code> by the rules, <code>denied</code> by the person, <code>error</code>,{" "}
-            <code>skipped</code>), who approved it (<code>user</code> on its card, <code>user_site</code> when the
-            person allowed such actions on the site for the run, <code>review</code> or <code>not_needed</code>), the
-            element&apos;s role and label, and for typing the number of characters.
-            Never what was typed.
-          </li>
-          <li>
-            <code>agent_task</code> — each run: how it ended (<code>done</code>, <code>stopped</code>,{" "}
-            <code>max_steps</code>, <code>max_minutes</code>, <code>errors</code> for three failed actions in a row
-            or five refused ones (a refusal is the rules at work, not a failure, so it does not count toward the
-            three),{" "}
-            <code>no_action</code> when the model answered twice in a row without acting, <code>failed</code>), how
-            many steps, the model and how long it took.
-          </li>
-        </ul>
-        <p>
-          The trail follows the audit retention windows (<a href="#admin-retention">Retention Policy</a>): details
-          are blanked first, rows removed later. Chat turns from the extension appear in{" "}
-          <a href="#admin-logs">API Logs</a> as <strong>Alpharouter Extension</strong>.
-        </p>
-        <h3>Known limits</h3>
-        <ul>
-          <li>
-            Without full control the agent acts through the page&apos;s own events: it does the browser&apos;s part
-            (Tab moves the focus, Enter sends a form through its button, typing goes in at the caret and is read
-            back), but sites that accept only trusted input may still not react. With full control, clicks, typing
-            and keys by reference use the real mouse and keyboard too.
-          </li>
-          <li>
-            It reads frames of the page&apos;s own site and closed shadow roots; a frame from another site stays
-            closed to it, as the rules cannot judge what is inside.
-          </li>
-          <li>The agent runs in the side panel: closing the panel ends the run.</li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: "admin-desktop-app",
-    title: "Desktop app",
-    group: "Chat experience",
-    content: (
-      <>
-        <h2>Windows desktop app</h2>
-        <p>
-          Path: <code>/admin/desktop-agent</code>, under <strong>Chat experience</strong>. The Windows client is a
-          separate install (Tauri) that loads your Alpharouter server in a simplified shell: <strong>Chat</strong> and{" "}
-          <strong>Call</strong> in the side navigation, no full web admin panel inside the app, and a first-run wizard
-          for server URL plus a local folder where code blocks can be saved. Each installation connects with its own
-          session; people manage connected PCs from <strong>Settings → Desktop</strong> in the web UI.
-        </p>
-        <h3>Who may use it</h3>
-        <p>
-          Three entries in <a href="#admin-chat-tools">Chat Tools</a>, with the usual access editor:
-        </p>
-        <ul>
-          <li>
-            <strong>Desktop app</strong> — sign in through the Windows client and use Chat / Call. Open by default.
-          </li>
-          <li>
-            <strong>Desktop agent</strong> — automated actions on the person&apos;s PC from the desktop agent. Nobody has
-            it until you grant it, and it requires Desktop app.
-          </li>
-          <li>
-            <strong>Desktop control</strong> — full mouse, keyboard and screen control from the desktop agent. Nobody has
-            it until you grant it; it requires Desktop agent and the <strong>Full control</strong> setting below.
-          </li>
-        </ul>
-        <h3>Settings on this page</h3>
-        <DocsTable>
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>What it decides</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Enable desktop app</td>
-              <td>Master switch: when off, new connections are refused.</td>
-            </tr>
-            <tr>
-              <td>Full control</td>
-              <td>Whether Desktop control is technically allowed for users you grant it to.</td>
-            </tr>
-            <tr>
-              <td>Workspace roots</td>
-              <td>Allowed base directories on the PC for agent file access (when the agent is in use).</td>
-            </tr>
-            <tr>
-              <td>Agent limits</td>
-              <td>Default mode, max steps, max minutes, models, screenshot behaviour, and minimum app version.</td>
-            </tr>
-          </tbody>
-        </DocsTable>
-        <p>
-          <strong>Disconnect all desktops</strong> signs every connected Windows installation out until people connect
-          again — use it when tokens may have leaked, not as a pause (use Chat Tools for access).
-        </p>
-        <h3>What end users see</h3>
-        <ul>
-          <li>
-            <strong>Chat</strong> — the same server-side chat as the web, with voice-to-text in the composer and a{" "}
-            <strong>Save</strong> action on code blocks that writes into the workspace folder they chose at setup.
-          </li>
-          <li>
-            <strong>Call</strong> — a dedicated voice conversation page: listen → model reply → spoken answer in the
-            language detected from the person&apos;s speech, with mute mic, mute speaker and end-call controls. They may{" "}
-            <strong>Summarize to chat</strong> when finished to post a bullet summary into Chat.
-          </li>
-          <li>
-            <strong>Settings → Desktop</strong> (in the app) — change server URL or workspace folder without reinstalling.
-          </li>
-          <li>
-            The <strong>☰</strong> button above the chat history opens the flyout menu (Chat / Call). Administration
-            stays in the browser for accounts that have it.
-          </li>
-        </ul>
-        <Note>
-          Persian and other voices depend on the speech voices installed on Windows. If spoken replies are wrong or
-          silent, install the matching language pack / speech voice on the PC.
-        </Note>
       </>
     ),
   },
@@ -3817,8 +3272,8 @@ export const docSections: DocSection[] = [
         <h2>Feature Access</h2>
         <p>
           Path: <code>/admin/feature-access</code>. Who may use the web <strong>Chat</strong>,{" "}
-          <strong>Projects</strong>, <strong>Create projects</strong>, <strong>personal API keys</strong> and the{" "}
-          <strong>Browser extension</strong>, set for a user, a group or a department the way a plan is assigned.
+          <strong>Projects</strong>, <strong>Create projects</strong> and <strong>personal API keys</strong>, set
+          for a user, a group or a department the way a plan is assigned.
           Every section is open to everyone until a rule closes it. The one change on upgrade: people whose Chat is
           already closed can no longer create projects, and the chat of a project that is theirs alone closes too
           (see below).
@@ -3889,15 +3344,7 @@ export const docSections: DocSection[] = [
             section is off and are all there when it is given back.
           </li>
           <li>
-            <strong>Browser extension off</strong>: the person cannot download the extension or connect a browser,
-            and a browser they already connected is refused its calls (the side panel says the extension is not
-            enabled for their account). The connection is kept and works again when the section is given back. The
-            extension&apos;s access on <a href="#admin-chat-tools">Chat Tools</a> and the switch on its own page still
-            apply on top of this section.
-          </li>
-          <li>
-            Chat and Projects do not touch the <strong>browser extension</strong> or <strong>API keys</strong>, and
-            closing API keys or the extension does not touch the web Chat.
+            Chat and Projects do not touch <strong>API keys</strong>, and closing API keys does not touch the web Chat.
           </li>
         </ul>
         <h3>Who may change it</h3>
@@ -4722,7 +4169,7 @@ export const docSections: DocSection[] = [
           </li>
           <li>
             Mail is <strong>not offered</strong> in project rooms or shared chats (another member would see the
-            person&apos;s mail), in Agent turns, in the browser extension, through the Gateway or API keys, or to a
+            person&apos;s mail), in Agent turns, through the Gateway or API keys, or to a
             model that cannot call functions.
           </li>
           <li>
@@ -5487,11 +4934,6 @@ Set-Mailbox finance@corp.example -GrantSendOnBehalfTo @{Add="s.karimi"}`}</Code>
             Support: tickets to the administrators, with screenshots, answered in <a href="#admin-tickets">Tickets</a>.
           </li>
           <li>Settings: theme, font, voice language, chat import/export, password/2FA.</li>
-          <li>
-            Optional <strong>Windows desktop app</strong>: Chat, voice <strong>Call</strong>, workspace code saves — see{" "}
-            <a href="#admin-desktop-app">Desktop app</a> and the User Manual section{" "}
-            <a href="/app/manual#desktop-install">Install &amp; connect (Windows)</a>.
-          </li>
         </ul>
       </>
     ),
@@ -5507,9 +4949,7 @@ Set-Mailbox finance@corp.example -GrantSendOnBehalfTo @{Add="s.karimi"}`}</Code>
         <p>
           Users can install Alpharouter on Android, iPhone and iPad (and from Chrome or Edge on a desktop). The installed
           app is the same web UI, opened full screen from its own icon; the API, the <code>/v1</code> gateway, uploads,
-          streaming and media work exactly as in a browser. The User Manual explains installing to end users. The separate{" "}
-          <strong>Windows desktop client</strong> (Tauri) is not a PWA: it is a Chat/Call shell documented under{" "}
-          <a href="#admin-desktop-app">Desktop app</a>.
+          streaming and media work exactly as in a browser. The User Manual explains installing to end users.
         </p>
         <h3>Requirements</h3>
         <ul>

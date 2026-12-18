@@ -32,12 +32,7 @@ from app.services.agent_run_service import finalize_agent_run, mark_agent_run_st
 from app.services.budget_reservation_service import release
 from app.services.chat_completion_persistence import persister_from_body
 from app.services.chat_markers import (
-    BROWSER_CACHE_POINT_BODY_KEY,
-    BROWSER_REASONING_BODY_KEY,
-    BROWSER_TOOL_CHOICE_BODY_KEY,
-    BROWSER_TOOLS_BODY_KEY,
     CONTEXT_FIT_META_KEY,
-    PAGE_CONTEXT_BODY_KEY,
     RECALLED_CHATS_META_KEY,
     PAGE_CONTEXT_META_KEY,
     GUARDRAIL_META_KEY,
@@ -66,14 +61,11 @@ from app.services.code_interpreter_service import (
     code_interpreter_workspace_message,
     workspace_files_from_messages,
 )
-from app.services.memory_extraction_service import reasoning_hint
 from app.services.model_tool_compatibility_service import is_auto_router_model_id, openrouter_auto_plugin
 from app.services.private_mode_service import effective_private_mode, resolve_private_mode
 from app.services.project_turn_planner import augment_messages_with_project_context
 from app.services.prompt_cache_service import (
-    apply_message_cache_breakpoint,
     apply_prompt_cache_breakpoints,
-    apply_system_cache_breakpoint,
 )
 from app.services.provider_utils import apply_litellm_provider_kwargs, sse_delta_chunk, sse_error_frame
 from app.services.resource_access_service import resolve_resource_access_subject
@@ -265,48 +257,13 @@ async def resolve_private_mode_for_memory(
     ).effective
 
 
-def _page_context_sites(body: dict) -> list[str]:
-    """The hosts of the pages this turn carries from the browser extension, if any.
-
-    Page text is untrusted: it can carry instructions meant to pull private
-    facts into the answer. So a turn with pages is answered without the user's
-    memory, profile or project context, as in Private Mode, and its answer is
-    marked so no memory is ever learned from it.
-    """
-    sites = body.get(PAGE_CONTEXT_BODY_KEY)
-    if not isinstance(sites, list):
-        return []
-    return [str(site) for site in sites if isinstance(site, str) and site]
-
-
-#: What the agent may ask of the model about its tools; anything else is left to the provider's default.
-_TOOL_CHOICES = frozenset({"auto", "none", "required"})
-#: The reasoning efforts an administrator may hold the agent's model to.
-_REASONING_EFFORTS = frozenset({"low", "medium"})
-
-
-def _browser_tools(body: dict) -> tuple[list[dict], str | None]:
-    """The function tools the browser extension's agent offers for this step, and its tool choice.
-
-    Set only by the chat endpoint, after checking them (the Gateway drops every
-    ``_`` key a client sends). Such a step reads pages through the tools, so,
-    like a turn with pages, it is answered without the user's memory, profile
-    or project context.
-    """
-    tools = body.get(BROWSER_TOOLS_BODY_KEY)
-    if not isinstance(tools, list) or not tools or not all(isinstance(tool, dict) for tool in tools):
-        return [], None
-    choice = body.get(BROWSER_TOOL_CHOICE_BODY_KEY)
-    return list(tools), (choice if choice in _TOOL_CHOICES else None)
-
-
 async def earlier_page_answers(db: AsyncSession, chat_session_id: Any) -> tuple[bool, list[str]]:
     """Whether this chat already holds an answer about a shared page, and that page's sites.
 
-    Such an answer can restate what a page told the model, so a later turn in
-    the same chat - in the extension or in the web app - is treated like a
-    turn with the page itself: no personal context, no agent, and a marked
-    answer.
+    Pages were shared from the former browser extension; stored chats still
+    hold such answers. One can restate what a page told the model, so a later
+    turn in the same chat is treated like a turn with the page itself: no
+    personal context, no agent, and a marked answer.
     """
     sid = str(chat_session_id or "").strip()
     if not sid:
@@ -424,22 +381,18 @@ async def _mail_tools_for_turn(
 ) -> MailToolLoop | None:
     """The person's mailbox as tools for this turn, or ``None`` - never a refusal: the turn goes without mail.
 
-    Offered only in the person's own web chat (an agent turn, the browser
-    extension and a model that calls no functions are ruled out by the
-    caller): not through the Gateway or an API key; not in a project chat or a
-    chat shared with others, where another member would read the person's
-    mail; not in a turn that carries pages shared from the extension or in a
-    chat that already holds an answer about one, whose words could steer the
-    tools; and only while the person may use a connected mailbox
+    Offered only in the person's own web chat (an agent turn and a model that
+    calls no functions are ruled out by the caller): not through the Gateway or
+    an API key; not in a project chat or a chat shared with others, where
+    another member would read the person's mail; not in a chat that already
+    holds an answer about a page shared from the former browser extension,
+    whose words could steer the tools; and only while the person may use a connected mailbox
     (``exchange_mail.usable_access``).
     """
     from app.models.chat import ChatSession, is_member_channel
     from app.services.exchange_mail_tools import mail_tool_loop
-    from app.services.guardrail_turn import VIA_EXTENSION_BODY_KEY
 
     if source != "alpha_router_chat" or not user_id or alpha_router_api_key_id is not None:
-        return None
-    if body.get(VIA_EXTENSION_BODY_KEY) or _page_context_sites(body):
         return None
     if str(body.get("project_id") or body.get("projectId") or "").strip():
         return None
@@ -610,25 +563,12 @@ async def build_turn_context(  # noqa: C901 -- straight-line preparation moved o
                 completion_kwargs["extra_body"] = auto_router_extra_body
         if provider in ("openai", "azure", "openrouter", "anthropic", "xai"):
             completion_kwargs["stream_options"] = {"include_usage": True}
-        browser_tools, browser_tool_choice = _browser_tools(body)
-        if browser_tools:
-            completion_kwargs["tools"] = browser_tools
-            # No response cache for an agent step: it would never be hit (each step's conversation is new), and
-            # would keep what the agent typed and read on pages.
-            completion_kwargs["caching"] = False
-            if browser_tool_choice is not None:
-                completion_kwargs["tool_choice"] = browser_tool_choice
-            # The administrator may hold a model that reasons to less thinking per step; else the provider decides.
-            effort = body.get(BROWSER_REASONING_BODY_KEY)
-            if effort in _REASONING_EFFORTS:
-                completion_kwargs.update(reasoning_hint(model, provider or None, effort))
 
         # Web Search and Web Fetch: tools the model calls itself, when it can call functions; else the older way.
         # The person's mailbox rides in the same loop, where the rules allow it (``_mail_tools_for_turn``).
         web_tools: WebToolLoop | None = None
         calls_functions = (
             agent_turn is None
-            and not browser_tools
             and (tools.web_search or tools.web_fetch or tools.exchange_mail)
             and model_calls_functions(model, provider or None)
         )
@@ -679,15 +619,15 @@ async def build_turn_context(  # noqa: C901 -- straight-line preparation moved o
                 await lease.abandon("tool setup error")
                 raise
         private_mode = await resolve_private_mode_for_memory(db, body, user_id=user_id)
-        page_sites = _page_context_sites(body)
-        # A chat that already holds an answer about a shared page carries that
-        # page's words in its history, wherever it is continued.
+        # A chat that already holds an answer about a page shared from the former
+        # browser extension carries that page's words in its history, wherever it
+        # is continued.
         earlier, earlier_sites = (
             await earlier_page_answers(db, body.get("chat_session_id"))
-            if not page_sites and source == "alpha_router_chat"
+            if source == "alpha_router_chat"
             else (False, [])
         )
-        if agent_turn is None and not page_sites and not earlier and not browser_tools:
+        if agent_turn is None and not earlier:
             try:
                 chat_session_id = str(body.get("chat_session_id") or "").strip() or None
                 session_project_id = await resolve_session_project_id(db, chat_session_id)
@@ -820,13 +760,6 @@ async def build_turn_context(  # noqa: C901 -- straight-line preparation moved o
             # The turn was measured against the window here: OpenRouter is not to cut its middle out as well.
             completion_kwargs["extra_body"] = {**(completion_kwargs.get("extra_body") or {}), "transforms": []}
         messages = apply_prompt_cache_breakpoints(messages)
-        if browser_tools:
-            # The agent's tools and instructions, the same at every step of a run: cached by the provider.
-            messages = apply_system_cache_breakpoint(messages)
-            # And its settled history, for Anthropic, whose cache needs a marker (others cache a stable prefix on
-            # their own) - only when the turn kept every message the extension sent, so the index still points there.
-            if provider == "anthropic" and len(messages) == len(body.get("messages") or []):
-                messages = apply_message_cache_breakpoint(messages, body.get(BROWSER_CACHE_POINT_BODY_KEY))
         original_messages = list(body.get("messages", []))
         resolved_workspace_files = getattr(
             resolved,
@@ -875,9 +808,7 @@ async def build_turn_context(  # noqa: C901 -- straight-line preparation moved o
                         persister.set_message_metadata({RECALLED_CHATS_META_KEY: recalled_chats})
                     if guardrail_notices:
                         persister.set_message_metadata({GUARDRAIL_META_KEY: guardrail_notices})
-                    if page_sites:
-                        persister.set_message_metadata({PAGE_CONTEXT_META_KEY: {"sites": page_sites}})
-                    elif earlier:
+                    if earlier:
                         persister.set_message_metadata(
                             {PAGE_CONTEXT_META_KEY: {"sites": earlier_sites, "inherited": True}}
                         )

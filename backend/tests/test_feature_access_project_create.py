@@ -114,11 +114,3 @@ async def test_an_administrator_always_may(db_session, admin):
 async def test_asking_for_it_alone_returns_it_alone(db_session, user):
     await _rule(db_session, "chat", user_id=user.id)
     assert set(await decide_all(db_session, user, [CREATE])) == {CREATE}
-
-
-async def test_the_extension_section_is_independent_of_chat(db_session, user):
-    await _rule(db_session, "chat", user_id=user.id)
-    assert (await decide(db_session, user, "extension")).allowed
-    await _rule(db_session, "extension", user_id=user.id)
-    decision = await decide(db_session, user, "extension")
-    assert (decision.allowed, decision.reason) == (False, REASON_USER_DENY)

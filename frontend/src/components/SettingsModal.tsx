@@ -34,16 +34,13 @@ import { EMPTY_WORK_PROFILE, fetchWorkProfile, type WorkProfile } from "../lib/w
 import { useConfirm } from "../context/ConfirmContext";
 import { useCachedSession } from "../hooks/useCachedSession";
 import { sectionEnabled } from "../lib/userPanelNav";
-import DesktopPanel from "./DesktopPanel";
-import { isDesktopShell } from "../lib/desktopApp";
-import ExtensionPanel from "./ExtensionPanel";
 import Modal from "./Modal";
 import PersonalApiKeyPanel from "./PersonalApiKeyPanel";
 import PasswordRules from "./auth/PasswordRules";
 import RecentSignInsModal from "./RecentSignInsModal";
 import ThemeSegmentedControl from "./ThemeSegmentedControl";
 
-type TabId = "general" | "work-profile" | "memory" | "data-control" | "security" | "api-keys" | "extension" | "desktop";
+type TabId = "general" | "work-profile" | "memory" | "data-control" | "security" | "api-keys";
 
 type SecurityStatus = {
   auth_provider: string;
@@ -75,8 +72,6 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "data-control", label: "Data Control" },
   { id: "security", label: "Security" },
   { id: "api-keys", label: "API Key" },
-  { id: "extension", label: "Extension" },
-  { id: "desktop", label: "Desktop" },
 ];
 
 type Props = {
@@ -89,20 +84,9 @@ type Props = {
 export default function SettingsModal({ open, onClose, theme, onThemeChange }: Props) {
   const [tab, setTab] = useState<TabId>("general");
 
-  const desktopApp = isDesktopShell();
-  const session = useCachedSession();
-  const visibleTabs = useMemo(
-    () =>
-      TABS.filter(
-        (item) =>
-          item.id !== "desktop" || desktopApp || sectionEnabled(session, "extension"),
-      ),
-    [desktopApp, session],
-  );
-
   useEffect(() => {
-    if (open) setTab(desktopApp ? "desktop" : "general");
-  }, [open, desktopApp]);
+    if (open) setTab("general");
+  }, [open]);
 
   return (
     <Modal
@@ -114,7 +98,7 @@ export default function SettingsModal({ open, onClose, theme, onThemeChange }: P
     >
       <div className="settings-shell settings-shell--modal">
         <aside className="settings-nav" aria-label="Settings sections">
-          {visibleTabs.map((item) => (
+          {TABS.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -136,8 +120,6 @@ export default function SettingsModal({ open, onClose, theme, onThemeChange }: P
           {tab === "data-control" && <DataControlPanel />}
           {tab === "security" && <SecurityPanel />}
           {tab === "api-keys" && <PersonalApiKeyPanel />}
-          {tab === "extension" && <ExtensionPanel />}
-          {tab === "desktop" && <DesktopPanel />}
         </section>
       </div>
     </Modal>

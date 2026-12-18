@@ -21,8 +21,6 @@ from app.api import (
     admin_chat_tools,
     admin_exchange_ews,
     admin_feature_access,
-    admin_desktop,
-    admin_extension,
     admin_knowledge,
     admin_logs,
     admin_guardrails,
@@ -37,11 +35,6 @@ from app.api import (
     email_auth,
     authentication,
     chat,
-    desktop_agent,
-    desktop_connect,
-    extension,
-    extension_agent,
-    extension_connect,
     gateway,
     groups,
     images,
@@ -714,10 +707,6 @@ async def lifespan(app: FastAPI):
     from app.core.redis_client import close_redis
 
     await close_redis()
-    from app.services.extension_tokens import wait_for_touches
-
-    # A browser's "last used" written before the pool goes away.
-    await wait_for_touches()
     await engine.dispose()
     shutdown_telemetry()
 
@@ -798,7 +787,6 @@ if settings.agents_platform_enabled:
     app.include_router(admin_knowledge.router)
 app.include_router(admin_chat_tools.router)
 app.include_router(admin_feature_access.router)
-app.include_router(admin_extension.router)
 app.include_router(admin_logs.router)
 app.include_router(admin_web_search.router)
 app.include_router(admin_guardrails.router)
@@ -830,13 +818,6 @@ app.include_router(smtp.router)
 app.include_router(admin_security.router)
 app.include_router(groups.router)
 app.include_router(chat.router)
-# Before the SPA fallback: /extension/update.xml and the CRX are served here.
-app.include_router(extension.router)
-app.include_router(extension_connect.router)
-app.include_router(extension_agent.router)
-app.include_router(desktop_connect.router)
-app.include_router(desktop_agent.router)
-app.include_router(admin_desktop.router)
 app.include_router(projects.router)
 
 

@@ -478,9 +478,7 @@ async def _validated_rule(db: AsyncSession, body: RuleIn) -> dict[str, Any]:
     route_model_id = None
     if body.action == "route":
         if not set(channels) <= ROUTABLE_CHANNELS:
-            raise HTTPException(
-                400, detail="Only chat, attached files, the extension and the Gateway can be routed to another model."
-            )
+            raise HTTPException(400, detail="Only chat, attached files and the Gateway can be routed to another model.")
         if body.route_model_id is None:
             raise HTTPException(400, detail="Choose the model to route to.")
         model = await db.get(AIModel, body.route_model_id)

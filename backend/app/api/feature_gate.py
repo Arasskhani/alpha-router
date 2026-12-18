@@ -10,10 +10,6 @@ Except in a project of their own that nobody else is in: there the chat is
 a personal chat by another name, so while their Chat is closed it is closed
 too (:func:`project_chat_closed`). Its files, rooms and members still work,
 and the chat opens again once a second member joins.
-
-The browser extension uses some of the same routes. It has its own access
-(the Browser extension section, and Chat Tools; see
-``app.services.extension_access``), so a request it makes is never refused here.
 """
 
 from __future__ import annotations
@@ -32,10 +28,6 @@ from app.services.feature_access_service import FEATURE_FORBIDDEN_CODE, decide_a
 
 #: Why a project's chat is refused when Chat is: the project has no member but its owner.
 SOLO_PROJECT_REASON = "solo_project"
-
-
-def _from_extension(request: Request) -> bool:
-    return bool(getattr(request.state, "extension_session_id", None))
 
 
 async def _allowed(request: Request | None, db: AsyncSession, user: User, feature: str) -> bool:
@@ -181,8 +173,6 @@ async def require_chat_feature_for(
     unsaved_is_project: bool = True,
 ) -> None:
     """For a handler that learns from its body which chat it is about."""
-    if _from_extension(request):
-        return
     needed, in_project = await _chat_sections_and_project(db, user, chat_session_id, project_id, unsaved_is_project)
     for feature in sorted(needed):
         await _require(request, db, user, feature)
@@ -195,8 +185,6 @@ async def require_web_chat(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """A route of the personal chat list: its list, search and folders."""
-    if _from_extension(request):
-        return
     await _require(request, db, user, FEATURE_CHAT)
 
 
@@ -206,8 +194,6 @@ async def require_web_projects(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """Every route under /api/projects."""
-    if _from_extension(request):
-        return
     await _require(request, db, user, FEATURE_PROJECTS)
 
 
@@ -218,8 +204,6 @@ async def require_open_project_chat(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """A route under /api/projects/{project_id}/chats, or one that starts a chat there."""
-    if _from_extension(request):
-        return
     await require_project_chat(db, user, project_id, request)
 
 
@@ -235,8 +219,6 @@ async def require_session_section(
     app asks that way whether a new chat - a project one too - is on the
     server yet, and a 403 there would stop it from creating it.
     """
-    if _from_extension(request):
-        return
     await require_stored_chat_section(db, user, session_id, request)
 
 

@@ -115,8 +115,7 @@ export default function ChatTools() {
         Each tool in the chat composer, and who may use it. A tool left open is available to everyone; restrict one
         and only the people, groups, departments or roles granted it can turn it on. A denial always wins over a
         grant. Code Interpreter has settings of its own on{" "}
-        <Link to="/admin/code-interpreter">Code Interpreter</Link>, and the browser extension&apos;s are below the
-        table; changes here are recorded in <Link to="/admin/admin-logs">Admin Logs</Link>.
+        <Link to="/admin/code-interpreter">Code Interpreter</Link>; changes here are recorded in <Link to="/admin/admin-logs">Admin Logs</Link>.
       </p>
 
       {error ? (
@@ -190,16 +189,6 @@ export default function ChatTools() {
           </tbody>
         </table>
       </div>
-
-      <section className="settings-section" aria-labelledby="extension-link-title">
-        <h2 id="extension-link-title">Browser extension</h2>
-        <p className="settings-section-desc">
-          The rows above say who may use the extension, its agent and full control; Feature Access can also close the
-          extension for some people. Everything else about it — the
-          sites it may work on, which models see page content and screenshots, what always asks, and what is happening
-          right now — is on <Link to="/admin/browser-extension">Browser Extension</Link>.
-        </p>
-      </section>
 
       <Modal
         open={editing !== null}

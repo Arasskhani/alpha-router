@@ -32,8 +32,6 @@ export const STORAGE_KEYS = {
   mediaView: "alpha_router_media_view",
   /** The install suggestion's answers on this device (lib/pwa/installSuggestion.ts). Never sent to the server. */
   installPrompt: "alpha_router_install_prompt",
-  /** The page to go back to after signing in (lib/afterLogin.ts), in session storage. */
-  afterLogin: "alpha_router_after_login",
   /** A sign-up or password reset by email in progress (lib/emailFlowStore.ts), in session storage. */
   emailFlow: "alpha_router_email_flow",
   /** A sign-in just finished (lib/alphaBlackSplash.ts), in session storage, for the ALPHA BLACK greeting. */

@@ -6,7 +6,7 @@
 
 export const GUARDRAILS_BASE = "/api/admin/guardrails";
 
-export type Channel = "chat" | "attachments" | "context" | "extension" | "gateway" | "web_search" | "web_fetch";
+export type Channel = "chat" | "attachments" | "context" | "gateway" | "web_search" | "web_fetch";
 export type TrustLevel = "internal" | "trusted" | "public";
 export type RuleAction = "block" | "redact" | "route";
 export type RuleMode = "off" | "monitor" | "enforce";
@@ -197,7 +197,7 @@ export function ruleProblem(rule: RuleDraft, meta: GuardrailsMeta | null): strin
     if (!rule.route_model_id) return "Choose the model to route to.";
     const routable = new Set(meta?.routable_channels ?? []);
     if (rule.channels.some((c) => !routable.has(c))) {
-      return "Only chat, attached files, the extension and the Gateway can be routed to another model.";
+      return "Only chat, attached files and the Gateway can be routed to another model.";
     }
   }
   if (rule.action === "redact") {
@@ -210,7 +210,7 @@ export function ruleProblem(rule: RuleDraft, meta: GuardrailsMeta | null): strin
 /** Rules as the table says what they look at: "Chat, Attachments → Public". */
 export function channelsSummary(rule: Rule, meta: GuardrailsMeta | null): { channels: string[]; destinations: string[] } {
   const channelLabel = (c: string) =>
-    ({ chat: "Chat", attachments: "Attachments", context: "Context", extension: "Extension", gateway: "Gateway", web_search: "Web search", web_fetch: "Web fetch" })[c] ?? c;
+    ({ chat: "Chat", attachments: "Attachments", context: "Context", gateway: "Gateway", web_search: "Web search", web_fetch: "Web fetch" })[c] ?? c;
   const trustLabel = (t: string) => meta?.trust_levels.find((x) => x.key === t)?.label ?? t;
   return {
     channels: rule.channels.length === (meta?.channels.length ?? 7) ? ["All channels"] : rule.channels.map(channelLabel),

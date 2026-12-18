@@ -1,4 +1,4 @@
-"""Guardrails on a chat turn: the web chat, the browser extension and the Gateway.
+"""Guardrails on a chat turn: the web chat and the Gateway.
 
 Two checks, because a turn's text arrives in two steps:
 
@@ -44,11 +44,6 @@ from app.services.guardrail_policy import (
 
 #: Server-owned body key: ``{"values": {placeholder: value}, "notices": [str]}``.
 GUARDRAIL_BODY_KEY = "_guardrail"
-#: Server-owned body key set by the web chat for a turn from the browser extension.
-VIA_EXTENSION_BODY_KEY = "_via_extension"
-#: Server-owned body key set by the web chat when the turn's model was checked and pinned for shared page
-#: content: a rule that would route such a turn elsewhere blocks it instead.
-MODEL_PINNED_BODY_KEY = "_model_pinned"
 BLOCKED_CODE = "guardrail_blocked"
 UNAVAILABLE_CODE = "guardrail_unavailable"
 
@@ -56,8 +51,6 @@ UNAVAILABLE_CODE = "guardrail_unavailable"
 def turn_channel(body: dict[str, Any], source: str | None) -> str:
     if source != "alpha_router_chat":
         return "gateway"
-    if body.get(VIA_EXTENSION_BODY_KEY):
-        return "extension"
     return "chat"
 
 
@@ -182,7 +175,7 @@ async def guard_request(
             ignore_route_to=routed_from,
             # An Agent's model is its own, and a model pinned for shared page content stays: a rule that
             # would route such a turn stops it instead.
-            route_as_block=agent_turn or routed_from is not None or bool(body.get(MODEL_PINNED_BODY_KEY)),
+            route_as_block=agent_turn or routed_from is not None,
             new_from=_new_from(messages),
         )
     except GuardrailEngineError as exc:

@@ -33,7 +33,7 @@ from app.services.provider_stream import ProviderAttempt
 from app.services.user_chat_storage_service import create_chat_session
 from app.services.web_search_providers import SearchResult
 from app.services.web_search_service import SearchFailure, WebSearchOutcome, WebSearchUnavailable
-from tests.test_extension_browser_tools import (
+from tests.chat_stream_test_helpers import (
     Provider,
     _call,
     _finish,

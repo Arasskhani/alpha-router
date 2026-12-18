@@ -190,8 +190,7 @@ def sse_message_frame(content: str, tool_calls: list[dict[str, Any]]) -> bytes:
     """A whole answer as one SSE frame - its words and its tool calls - with its finish reason.
 
     For a reply that came back whole (the non-streaming retry) to a client
-    that reads streams: the OpenAI wire shape of a final ``message``, which the
-    browser extension reads as it reads deltas.
+    that reads streams: the OpenAI wire shape of a final ``message``.
     """
     message: dict[str, Any] = {"role": "assistant", "content": content or None}
     if tool_calls:

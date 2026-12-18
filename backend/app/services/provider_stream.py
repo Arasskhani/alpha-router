@@ -122,7 +122,7 @@ class ProviderAttempt:
         self.completion_kwargs = completion_kwargs
         self._completion_fn = completion_fn
         self.messages: list[dict] = list(completion_kwargs.get("messages", []))
-        #: Function tools the request offers (the browser extension's agent); None otherwise.
+        #: Function tools the request offers; None otherwise.
         self.tools: list[dict] | None = completion_kwargs.get("tools") or None
         self.started_at: datetime.datetime = datetime.datetime.utcnow()
         self.response: Any = None

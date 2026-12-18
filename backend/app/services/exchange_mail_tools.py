@@ -1210,7 +1210,7 @@ async def mail_tool_loop(db: AsyncSession, *, user_id: int, ai_model: Any, body:
     """The turn's mail tools, when the person may use their mailbox now (``usable_access``); else ``None``.
 
     The caller has checked everything about the turn itself (the web chat, not
-    an agent or the extension, not a project or shared chat, a model that
+    not an agent, not a project or shared chat, a model that
     calls functions). Never raises: a turn simply goes without mail.
     """
     from app.models.user import User

@@ -22,7 +22,8 @@ from app.services.chat_tool_access_service import (
     permitted_tool_keys,
     set_chat_tool_access,
 )
-from app.services.chat_tool_registry import CHAT_TOOLS
+from app.services import chat_tool_access_service
+from app.services.chat_tool_registry import CHAT_TOOLS, ChatToolSpec
 from app.services.resource_access_service import (
     AccessGrant,
     ResourceAccessSubject,
@@ -57,6 +58,20 @@ async def _second_user(db, username: str = "other", department: str | None = Non
     return row
 
 
+@pytest.fixture
+def private_tool(monkeypatch) -> ChatToolSpec:
+    """A tool registered as private, added to the registry for the test."""
+    spec = ChatToolSpec(
+        key="private_probe",
+        title="Private Probe",
+        description="A tool nobody has until it is granted",
+        icon="lock",
+        default_access="private",
+    )
+    monkeypatch.setattr(chat_tool_access_service, "CHAT_TOOLS", (*CHAT_TOOLS, spec))
+    return spec
+
+
 class TestAToolNobodyHasConfigured:
     async def test_is_available_to_everyone(self, db_session, user):
         """The upgrade that adds this must not take a tool away from anybody."""
@@ -64,12 +79,12 @@ class TestAToolNobodyHasConfigured:
         public = {spec.key for spec in CHAT_TOOLS if spec.default_access == "public"}
         assert await permitted_tool_keys(db_session, subject) == public
 
-    async def test_a_tool_registered_as_private_reaches_nobody_until_granted(self, db_session, user):
-        """The browser agent acts in a user's signed-in tabs: off until an administrator grants it."""
+    async def test_a_tool_registered_as_private_reaches_nobody_until_granted(self, db_session, user, private_tool):
+        """A tool registered as private is off until an administrator grants it."""
         subject = await resolve_resource_access_subject(db_session, user_id=user.id)
         permitted = await permitted_tool_keys(db_session, subject)
-        assert "browser_agent" not in permitted
-        assert "browser_extension" in permitted
+        assert private_tool.key not in permitted
+        assert "web_search" in permitted
 
     async def test_reads_as_public_with_no_grants(self, db_session):
         saved = await get_chat_tool_access(db_session, "code_interpreter")
@@ -77,11 +92,12 @@ class TestAToolNobodyHasConfigured:
         assert saved["grants"] == []
         assert saved["acl_version"] == 0
 
-    async def test_appears_on_the_admin_page_before_anyone_saves_a_policy(self, db_session):
+    async def test_appears_on_the_admin_page_before_anyone_saves_a_policy(self, db_session, private_tool):
         rows = await chat_tool_overview(db_session)
-        assert [row["key"] for row in rows] == [spec.key for spec in CHAT_TOOLS]
-        assert [row["access_type"] for row in rows] == [spec.default_access for spec in CHAT_TOOLS]
-        assert {row["key"]: row["access_type"] for row in rows}["browser_agent"] == "private"
+        specs = chat_tool_access_service.CHAT_TOOLS
+        assert [row["key"] for row in rows] == [spec.key for spec in specs]
+        assert [row["access_type"] for row in rows] == [spec.default_access for spec in specs]
+        assert {row["key"]: row["access_type"] for row in rows}[private_tool.key] == "private"
 
 
 class TestRestrictingATool:

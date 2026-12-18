@@ -1,11 +1,11 @@
-"""A chat turn that carries pages from the browser: no personal context in, and no memory out.
+"""A chat that holds an answer about a page shared from the former browser extension.
 
 Page text is untrusted - whoever can put words on a page can put instructions
-in front of the model. So such a turn is answered without the user's memory,
-profile or project context, and its answer is marked so that neither personal
-nor project memory is ever learned from it. The mark lives on the message from
-the placeholder on, survives a client replacing the messages, and is served to
-the web app with the message. No Agent Studio agent runs in such a chat.
+in front of the model. Stored chats still hold such answers, marked so that
+neither personal nor project memory is ever learned from them; a later turn in
+such a chat gets no personal context, carries the mark on, and runs no Agent
+Studio agent. The mark survives a client replacing the messages and is served
+to the web app with the message.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from app.models.connection import Connection
 from app.models.model_catalog import AIModel
 from app.services import chat_completion_persistence, chat_turn_context, proxy_service
 from app.services.chat_completion_persistence import ChatCompletionPersister
-from app.services.chat_markers import PAGE_CONTEXT_BODY_KEY, PAGE_CONTEXT_META_KEY, SERVER_REPLY_META_KEY
+from app.services.chat_markers import PAGE_CONTEXT_META_KEY, SERVER_REPLY_META_KEY
 from app.services.chat_turn_context import AGENT_IN_PAGE_CHAT, build_turn_context
 from app.services.memory_extraction_service import build_extraction_window
 from app.services.project_memory_extraction_service import build_project_extraction_window
@@ -90,55 +90,6 @@ async def _turn(db, user, body: dict):
 
 def _body(**extra) -> dict:
     return {"model": "model::1", "messages": [{"role": "user", "content": "Summarize the page"}], **extra}
-
-
-class TestPersonalContext:
-    async def test_a_turn_with_pages_gets_none(self, db_session, user, augment):
-        await _turn(db_session, user, _body(**{PAGE_CONTEXT_BODY_KEY: ["docs.example.com"]}))
-        augment.profile.assert_not_awaited()
-        augment.memory.assert_not_awaited()
-        augment.project.assert_not_awaited()
-
-    async def test_any_other_turn_is_unchanged(self, db_session, user, augment):
-        await _turn(db_session, user, _body())
-        augment.profile.assert_awaited_once()
-        augment.memory.assert_awaited_once()
-        augment.project.assert_awaited_once()
-
-    @pytest.mark.parametrize("value", [[], None, "docs.example.com", [3, ""]])
-    async def test_only_a_list_of_hosts_counts(self, db_session, user, augment, value):
-        await _turn(db_session, user, _body(**{PAGE_CONTEXT_BODY_KEY: value}))
-        augment.memory.assert_awaited_once()
-
-
-class TestTheAnswerIsMarked:
-    async def test_from_the_placeholder_on(self, db_session, session_factory, user, augment):
-        session_id = str(uuid.uuid4())
-        body = _body(
-            **{PAGE_CONTEXT_BODY_KEY: ["docs.example.com"]},
-            chat_session_id=session_id,
-            persist_chat=True,
-            user_message={"role": "user", "content": "Summarize the page", "clientMessageId": "u-1", "sentAt": 1},
-            assistant_client_message_id="a-1",
-        )
-        ctx = await _turn(db_session, user, body)
-        assert ctx.persister is not None
-        async with session_factory() as fresh:
-            rows = (
-                (await fresh.execute(select(ChatMessage).where(ChatMessage.session_id == session_id))).scalars().all()
-            )
-        by_role = {row.role: row for row in rows}
-        assert by_role["assistant"].meta[PAGE_CONTEXT_META_KEY] == PAGE_MARK
-        assert by_role["assistant"].meta["streaming"] is True
-        assert PAGE_CONTEXT_META_KEY not in (by_role["user"].meta or {})
-
-    async def test_not_without_pages(self, db_session, session_factory, user, augment):
-        session_id = str(uuid.uuid4())
-        body = _body(chat_session_id=session_id, persist_chat=True, assistant_client_message_id="a-1")
-        await _turn(db_session, user, body)
-        async with session_factory() as fresh:
-            row = (await fresh.execute(select(ChatMessage).where(ChatMessage.client_message_id == "a-1"))).scalar_one()
-        assert PAGE_CONTEXT_META_KEY not in row.meta
 
 
 async def _chat_with(db, user, meta: dict) -> str:

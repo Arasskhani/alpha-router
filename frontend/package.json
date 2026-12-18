@@ -5,9 +5,8 @@
   "type": "module",
   "scripts": {
     "prebuild": "node scripts/generate-persian-fonts.mjs",
-    "build": "tsc -b && tsc -p extension/tsconfig.json && vite build && node scripts/build-extension.mjs",
-    "build:extension": "tsc -p extension/tsconfig.json && node scripts/build-extension.mjs",
-    "typecheck": "tsc -b && tsc -p extension/tsconfig.json",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 181",
     "lint:strict": "eslint . --max-warnings 0",
     "knip": "knip",
@@ -15,7 +14,6 @@
     "fonts:generate": "node scripts/generate-persian-fonts.mjs",
     "audit:phone": "node scripts/phone-audit.mjs",
     "e2e:pwa": "node scripts/pwa-e2e.mjs",
-    "e2e:extension": "node scripts/extension-e2e.mjs",
     "e2e:chat-memory": "node scripts/chat-memory-e2e.mjs",
     "e2e:feature-access": "node scripts/feature-access-e2e.mjs",
     "e2e:email-signup": "node scripts/email-signup-e2e.mjs"
@@ -32,7 +30,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@types/chrome": "^0.3.0",
     "@types/node": "^22.20.4",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

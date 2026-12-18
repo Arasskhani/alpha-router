@@ -24,8 +24,8 @@ const META: GuardrailsMeta = {
     { key: "attachments", label: "Attached files" },
     { key: "web_fetch", label: "Web fetch addresses" },
   ],
-  routable_channels: ["chat", "attachments", "extension", "gateway"],
-  redactable_channels: ["chat", "attachments", "context", "extension", "gateway", "web_search"],
+  routable_channels: ["chat", "attachments", "gateway"],
+  redactable_channels: ["chat", "attachments", "context", "gateway", "web_search"],
   trust_levels: [
     { key: "internal", label: "Internal" },
     { key: "trusted", label: "Trusted external" },

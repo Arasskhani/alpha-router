@@ -24,13 +24,10 @@ def is_whole_reply(message: dict) -> bool:
     )
 
 
-#: Server-owned body key: the hosts of the pages a chat turn carries from the
-#: browser extension. Such a turn is answered without the user's memory or
-#: profile, and its answer is marked with PAGE_CONTEXT_META_KEY.
-PAGE_CONTEXT_BODY_KEY = "_page_context_sites"
 #: Assistant message meta, ``{"sites": [host, ...]}``: an answer built from
-#: pages shared from the browser. Page text is untrusted, so such an answer is
-#: never learned from as memory, and the web app never loads its images.
+#: pages shared from the former browser extension (stored chats still carry it).
+#: Page text is untrusted, so such an answer is never learned from as memory, the
+#: web app never loads its images, and later turns in its chat get no personal context.
 PAGE_CONTEXT_META_KEY = "pageContext"
 #: Assistant message meta, ``{"dropped": n, "summarized": m}``: the chat was
 #: longer than the model's window, and its ``n`` oldest messages were not sent
@@ -53,16 +50,6 @@ MAIL_CONTEXT_META_KEY = "mailContext"
 #: Assistant message meta, ``[str]``: what Guardrails told the person about their request (values masked
 #: before sending, the request sent to another model), as the administrator worded it.
 GUARDRAIL_META_KEY = "guardrailNotices"
-#: Server-owned body keys: the function tools the browser extension's agent
-#: offers the model for one step, and the tool choice. The turn hands them to
-#: the provider as ``tools`` / ``tool_choice`` and streams the model's tool
-#: calls back; it is answered without the user's memory or profile.
-BROWSER_TOOLS_BODY_KEY = "_browser_tools"
-BROWSER_TOOL_CHOICE_BODY_KEY = "_browser_tool_choice"
-#: The reasoning effort the administrator holds the agent's model to (``low`` or ``medium``); absent: the provider's.
-BROWSER_REASONING_BODY_KEY = "_browser_reasoning"
-#: Where the agent's conversation settles (the index of the last message that reads the same at its next steps).
-BROWSER_CACHE_POINT_BODY_KEY = "_browser_cache_point"
 #: Assistant message meta, ``true``: the server wrote this answer from the model's stream
 #: (``/api/chat/completions`` with ``persist_chat``). A browser can also store an assistant message
 #: (an append, a replace, the last-message patch), and in a project's shared chat any member could

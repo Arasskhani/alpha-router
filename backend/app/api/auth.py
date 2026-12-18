@@ -110,12 +110,11 @@ async def auth_session(user: User = Depends(get_current_user), db: AsyncSession 
             "pwa_service_worker": bool(settings.pwa_service_worker_enabled),
             "pwa_install_prompt": bool(settings.pwa_install_prompt_enabled),
             # Feature Access: whether this account may open the web Chat and Projects, create a project,
-            # use personal API keys and use the browser extension.
+            # and use personal API keys.
             "chat": sections["chat"].allowed,
             "projects": sections["projects"].allowed,
             "project_create": sections["project_create"].allowed,
             "api_keys": sections["api_keys"].allowed,
-            "extension": sections["extension"].allowed,
             # Tickets: whether the user panel offers Support (the administrator's on/off switch).
             "support": (await load_ticket_settings(db)).enabled,
             # Exchange EWS: "connections" offers Connections in the profile menu; "exchange_mail" shows the

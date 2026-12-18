@@ -55,7 +55,6 @@ class TestWithNoRules:
             "projects": True,
             "project_create": True,
             "api_keys": True,
-            "extension": True,
         }
         assert all(d.reason == REASON_DEFAULT for d in decisions.values())
 

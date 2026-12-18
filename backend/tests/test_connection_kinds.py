@@ -65,21 +65,6 @@ class TestWhereModelsAreChosen:
         with pytest.raises(ValueError, match="Unknown connection"):
             await replace_key_allowed_connections(db_session, key, restrict=True, connection_ids=[search.id])
 
-    async def test_the_extension_offers_and_takes_only_model_connections(self, db_session):
-        from app.services.extension_settings import (
-            ExtensionSettings,
-            ExtensionSettingsError,
-            _connection_list,
-            connection_choices,
-        )
-
-        model = await _connection(db_session, "OpenAI", "openai")
-        search = await _connection(db_session, "Brave", "brave", "web_search")
-        assert [c["id"] for c in await connection_choices(db_session, ExtensionSettings())] == [model.id]
-        assert await _connection_list(db_session, [model.id]) == (model.id,)
-        with pytest.raises(ExtensionSettingsError, match="does not exist"):
-            await _connection_list(db_session, [search.id])
-
     async def test_the_admin_api_keeps_search_connections_out_of_model_pickers(self, client, db_session, admin):
         model = await _connection(db_session, "OpenAI", "openai")
         search = await _connection(db_session, "Brave", "brave", "web_search")

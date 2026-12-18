@@ -1,6 +1,6 @@
 /** Types and wording for the Feature Access admin page (`/api/admin/feature-access`). */
 
-export type FeatureKey = "chat" | "projects" | "project_create" | "api_keys" | "extension";
+export type FeatureKey = "chat" | "projects" | "project_create" | "api_keys";
 export type RuleTarget = "user" | "group" | "department";
 
 export type FeatureRule = {
@@ -80,8 +80,6 @@ export function featureNote(key: FeatureKey): string {
       );
     case "api_keys":
       return "Keys issued on the API Keys page are not affected.";
-    case "extension":
-      return "Downloading and connecting the browser extension, and every call it makes. Chat Tools applies on top.";
     default:
       return "";
   }

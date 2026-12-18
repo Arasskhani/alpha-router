@@ -1,4 +1,3 @@
-import { desktopCallPath, desktopChatPath, isDesktopShell, withDesktopQuery } from "./desktopApp";
 import type { NavItem } from "../nav/types";
 import { adminNavSections } from "../nav/adminNav";
 import {
@@ -21,9 +20,8 @@ const USER_SIDEBAR_NAV: NavItem[] = [
 /** The web sections Feature Access can close for an account. */
 export type WebSection = "chat" | "projects";
 
-/** Everything Feature Access can close: the web sections, creating projects, the person's own API keys
- * and the browser extension. */
-export type GovernedFeature = WebSection | "project_create" | "api_keys" | "extension";
+/** Everything Feature Access can close: the web sections, creating projects and the person's own API keys. */
+export type GovernedFeature = WebSection | "project_create" | "api_keys";
 
 const SECTION_PATHS: Record<WebSection, string> = { chat: "/app/chat", projects: "/app/projects" };
 
@@ -32,7 +30,7 @@ type SectionSession = object | null | undefined;
 
 /**
  * Whether this account may use what Feature Access governs (`/api/auth/session.features.chat`,
- * `.projects`, `.project_create`, `.api_keys`, `.extension`).
+ * `.projects`, `.project_create`, `.api_keys`).
  * Missing means open: an older server does not send it.
  */
 export function sectionEnabled(session: SectionSession, section: GovernedFeature): boolean {
@@ -58,29 +56,8 @@ export function userSidebarNavForSession(session: SectionSession): NavItem[] {
   );
 }
 
-/** Windows desktop: same user sidebar as the web, plus Call under Chat; no Administration. */
-export function desktopSidebarNavForSession(session: SectionSession): NavItem[] {
-  const items = userSidebarNavForSession(session).map((item) => ({
-    ...item,
-    to: withDesktopQuery(item.to),
-  }));
-  const callItem: NavItem = { to: desktopCallPath(), label: "Call", icon: "call" };
-  const chatIdx = items.findIndex((item) => item.to.startsWith("/app/chat"));
-  if (chatIdx >= 0) {
-    const next = [...items];
-    next.splice(chatIdx + 1, 0, callItem);
-    return next;
-  }
-  return [
-    { to: desktopChatPath(), label: "Chat", icon: "chat" },
-    callItem,
-    ...items,
-  ];
-}
-
 /** Where a user starts: Chat when it is open, else the first section that is. */
 export function userHomePath(session: SectionSession): string {
-  if (isDesktopShell()) return desktopChatPath();
   return userSidebarNavForSession(session)[0]?.to ?? "/app/media";
 }
 
@@ -94,7 +71,6 @@ export function isProjectWorkspacePath(pathname: string): boolean {
 
 /** Topbar shortcuts, with the caller's first permitted admin page as the final item. */
 export function topbarShortcutsForSession(session: SessionRbac | null): NavItem[] {
-  if (isDesktopShell()) return [];
   const items = userSidebarNavForSession(session);
   if (!session?.is_admin_panel) return items;
 

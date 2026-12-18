@@ -158,8 +158,6 @@ const MENU_PATH_PREFIXES: Record<MenuKey, string[]> = {
   chat_tools: [
     "/admin/chat-tools",
     "/admin/code-interpreter",
-    "/admin/browser-extension",
-    "/admin/desktop-agent",
     "/admin/feature-access",
   ],
   memory: ["/admin/memory"],

@@ -21,7 +21,6 @@ describe("audit trail picker", () => {
       "api_keys",
       "connections",
       "authentication",
-      "browser_extension",
     ]);
   });
 
@@ -30,16 +29,12 @@ describe("audit trail picker", () => {
     expect(sourceLabel("governance")).toBe("Governance");
     // A trail added server-side before the picker learns it still shows *something*.
     expect(sourceLabel("billing")).toBe("billing");
-    expect(sourceLabel("browser_extension")).toBe("Browser extension");
   });
 });
 
 describe("action names", () => {
-  it("read as events, and a page shared from the browser says so", () => {
+  it("read as events", () => {
     expect(humanAction("tls_activate")).toBe("Tls activate");
-    expect(humanAction("page_context")).toBe("Page shared with a model");
-    expect(humanAction("agent_step")).toBe("Browser agent step");
-    expect(humanAction("agent_task")).toBe("Browser agent task");
   });
 });
 

@@ -33,9 +33,6 @@ run the same Compose stack on Linux or any other Docker-capable environment.
   Code Interpreter
 - **Code Interpreter** — networkless disposable containers, measured
   per-model compatibility, Redis admission leases, and cancel-on-Stop
-- **Browser extension** — Alpharouter in Chrome and Edge: chat in the side
-  panel, questions about the page in front of you, and an agent that works in
-  your own tabs under admin-set rules (see below)
 - **Media** — uploads and generated files (images, video, sandbox artifacts)
   with ACL, quotas, and HTTP Range for video
 - **Identity** — local accounts with optional TOTP, plus LDAP/Active Directory,
@@ -47,7 +44,7 @@ run the same Compose stack on Linux or any other Docker-capable environment.
   Activity exports, and Prometheus metrics
 - **Guardrails** — administrator-defined rules (RE2 patterns, word and domain
   lists, a library of common identifiers and keys) that block, mask or route
-  what chat, files, the extension, the Gateway and the web tools send to
+  what chat, files, the Gateway and the web tools send to
   models, with monitor mode, events and alerts
 - **Support tickets** — people open tickets with screenshots from **Support**;
   staff answer them in **Admin → Tickets** (queue, assignment, internal notes,
@@ -215,10 +212,6 @@ docker compose logs -f alpha-router
 alpha-router/
 ├── backend/          FastAPI application, gateway, schedulers, and services
 ├── frontend/         React and Vite single-page application
-│   └── extension/    Chrome and Edge extension (side panel, browser agent)
-├── desktop/          Windows desktop app (Tauri 2, WebView2, Dot agent bridge)
-├── packages/
-│   └── desktop-agent-core/  Shared agent rules for desktop + extension
 ├── sandbox/          Isolated code-interpreter image
 ├── sandbox-broker/   Internal Docker sandbox controller
 ├── deploy/           SeaweedFS support, registry compose overlay
@@ -427,47 +420,6 @@ Operations:
   between: Exchange's Extended Protection refuses it). With an outbound proxy,
   put the mail host in `NO_PROXY`. Requests carry the User-Agent
   `Alpharouter-EWS/1.0`, for an EWS application allow list.
-
-## Browser extension
-
-Each installation builds and signs its own copy of the extension, and a copy
-works only with the server it came from. People download it from **Settings →
-Browser extension** and load it unpacked; the panel tells them when a newer
-package is available.
-
-Administrators manage it at **Admin → Chat experience → Browser Extension**
-(`/admin/browser-extension`): the organisation on/off switch, the sites the
-agent may read and the sites it may never act on, which models may receive
-page content and screenshots, full control, the agent's limits and modes, and
-which approvals it always asks for. Two operations sit on the same page for an
-incident — **Stop all agent runs now** and **Disconnect all browsers**. Who may
-use the extension, its agent and full control stays on **Chat Tools**
-(`browser_extension`, `browser_agent`, `browser_control`); the last two are
-granted to nobody by default.
-
-With full control on, the agent attaches Chrome's debugger for the length of a
-run to use real mouse and keyboard input and take screenshots. Chrome shows its
-"started debugging this browser" bar throughout, a cursor and a glow show what
-the agent is doing, and the deterministic rules in the extension - not the
-model - decide what each action may touch. Purchases, account creation, card
-and ID numbers, permanent deletions, executable downloads, trades, CAPTCHAs and
-passwords are refused in every mode. Screenshots and page text are never
-stored; `page_context`, `agent_step` and `agent_task` rows in Admin Logs record
-what happened without recording contents.
-
-## Windows desktop app
-
-The Tauri client in `desktop/` loads your server at `{baseUrl}/app` with the same
-sign-in as the browser (WebView2 cookie jar). First launch asks for the server
-address and checks `GET /health`.
-
-Users connect the Dot agent from the app via **Settings → Desktop** and
-`/desktop/connect` (`alpharouter://connected`, PKCE). Administrators manage limits at
-**Admin → Desktop App** (`/admin/desktop-agent`) and grant tools on **Chat Tools**
-(`desktop_app`, `desktop_agent`, `desktop_control`). The native bridge exposes
-screenshots, input, workspace file tools, and terminal runs to the agent loop.
-
-Windows users install the **`Alpharouter-*-setup.exe`** wizard (NSIS); see [desktop/INSTALL-fa.md](desktop/INSTALL-fa.md) and [desktop/README.md](desktop/README.md) to build it.
 
 ## External clients
 

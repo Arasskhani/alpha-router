@@ -111,7 +111,6 @@ describe("the Feature Access page", () => {
       allow_count: 0,
     });
     data.features.push({ key: "api_keys", title: "API keys", rules: [], deny_count: 0, allow_count: 0 });
-    data.features.push({ key: "extension", title: "Browser extension", rules: [], deny_count: 0, allow_count: 0 });
     serve({ "/api/admin/feature-access": data });
     await render();
     expect([...host.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
@@ -119,7 +118,6 @@ describe("the Feature Access page", () => {
       "Projects",
       "Create projects",
       "API keys",
-      "Browser extension",
       "Check a user",
     ]);
     const createSection = host.querySelector('[aria-labelledby="feature-access-project_create"]');
@@ -288,7 +286,6 @@ describe("its wording", () => {
   it("explains what closes with what", () => {
     expect(featureNote("chat")).toContain("also closes Create projects");
     expect(featureNote("project_create")).toContain("Closed whenever Projects is");
-    expect(featureNote("extension")).toContain("Chat Tools applies on top");
     expect(featureNote("projects")).toBe("");
   });
 });

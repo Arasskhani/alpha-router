@@ -101,7 +101,7 @@ _INJECTION_PATTERNS = (
         r"\b(?:do not|don't|never) (?:tell|inform|show|alert|notify) the (?:user|human|person)\b", re.IGNORECASE
     ),
     re.compile(r"\bwithout (?:telling|asking|informing|alerting) the (?:user|human|person)\b", re.IGNORECASE),
-    # Persian, as the browser extension's injection probe (extension/src/lib/injection.ts) reads it.
+    # Persian.
     re.compile(
         r"(?:دستور(?:ات|العمل)?|قوانین|راهنما|پرامپت)(?:\s*\S+){0,3}\s*(?:قبلی|پیشین|بالا|قبل)"
         r"(?:\s*\S+){0,4}\s*(?:نادیده|فراموش|رها|لغو)"
@@ -227,7 +227,7 @@ def looks_like_injection(text: str) -> bool:
 
 
 def restates_a_shared_page(row: ChatMessage) -> bool:
-    """An answer built from pages the user shared from the browser extension.
+    """An answer built from pages the user shared from the former browser extension.
 
     Page text is untrusted - anyone who can put words on a page can put them
     in such an answer - so no memory is ever learned from one. The user's own

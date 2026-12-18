@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 
 import pytest
-from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models.chat import ChatMessage
@@ -16,8 +15,6 @@ from app.services import guardrail_policy
 from app.services.guardrail_policy import GuardrailSettings, bump_policy_version, save_settings
 from app.services.guardrail_turn import (
     GUARDRAIL_BODY_KEY,
-    MODEL_PINNED_BODY_KEY,
-    VIA_EXTENSION_BODY_KEY,
     guard_context,
     guard_request,
     guardrail_reply_state,
@@ -25,7 +22,7 @@ from app.services.guardrail_turn import (
 )
 from app.services.user_chat_storage_service import create_chat_session
 from tests.test_chat_web_tools import _server, provider, turn  # noqa: F401 -- fixtures
-from tests.test_extension_browser_tools import _frames, _model, _text
+from tests.chat_stream_test_helpers import _frames, _model, _text
 
 CARD = "6037991899123453"
 
@@ -43,7 +40,7 @@ async def add_rule(db, **fields) -> GuardrailRule:
         "patterns_json": json.dumps(["lib:bank_card"]),
         "match_mode": "any",
         "min_matches": 1,
-        "channels_json": json.dumps(["chat", "attachments", "context", "gateway", "extension"]),
+        "channels_json": json.dumps(["chat", "attachments", "context", "gateway"]),
         "destinations_json": "[]",
         "action": "redact",
         "access_type": "public",
@@ -203,7 +200,6 @@ class TestARoutedTurn:
 class TestTheChannels:
     def test_which_channel_a_turn_travels_in(self):
         assert turn_channel({}, "alpha_router_chat") == "chat"
-        assert turn_channel({VIA_EXTENSION_BODY_KEY: True}, "alpha_router_chat") == "extension"
         assert turn_channel({}, "gateway") == "gateway"
 
     async def test_a_gateway_turn_is_masked_in_the_gateway_channel(self, db_session, session_factory, user):
@@ -264,15 +260,6 @@ class TestWhatComesBack:
 
 
 class TestARouteThatCannotBeTaken:
-    async def test_a_model_pinned_for_shared_pages_is_not_swapped(self, db_session, user):
-        model = await _model(db_session, "gpt-p")
-        internal = await _model(db_session, "llama-p")
-        await add_rule(db_session, action="route", route_model_id=internal.id)
-        body = {"messages": [{"role": "user", "content": f"card {CARD}"}], MODEL_PINNED_BODY_KEY: True}
-        with pytest.raises(HTTPException) as raised:
-            await guard_request(db_session, body, ai_model=model, user_id=user.id, alpha_router_api_key_id=None, source="alpha_router_chat")  # fmt: skip
-        assert raised.value.status_code == 422
-
     async def test_a_turn_already_on_the_chosen_model_still_says_so(self, client, db_session, turn, provider):
         await add_rule(
             db_session,

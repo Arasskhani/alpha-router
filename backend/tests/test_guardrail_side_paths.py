@@ -15,7 +15,7 @@ from app.services.guardrail_policy import GuardrailBlocked, bump_policy_version
 from app.services.guardrail_turn import guard_media_prompt, guard_texts
 from app.services.proxy_service import _guard_embedding_input
 from tests.test_chat_web_tools import _server, provider, turn  # noqa: F401 -- fixtures
-from tests.test_extension_browser_tools import _model
+from tests.chat_stream_test_helpers import _model
 
 CARD = "6037991899123453"
 
@@ -25,7 +25,7 @@ def _events_session(monkeypatch, session_factory):
     monkeypatch.setattr("app.database.AsyncSessionLocal", session_factory)
 
 
-async def add_rule(db, *, channels=("chat", "gateway", "context", "extension"), **fields) -> GuardrailRule:
+async def add_rule(db, *, channels=("chat", "gateway", "context"), **fields) -> GuardrailRule:
     values = {
         "name": "Cards",
         "mode": "enforce",

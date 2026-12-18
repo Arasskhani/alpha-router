@@ -222,7 +222,7 @@ def _without_internal_keys(body: Any) -> dict:
     """The client's body without keys the server itself uses to pass decisions along.
 
     The pipeline carries its own decisions in ``_``-prefixed body keys
-    (``_idempotency_key``, ``_effective_private_mode``, ``_page_context_sites``,
+    (``_idempotency_key``, ``_effective_private_mode``, ``_guardrail``,
     ...). Each is set by the server, but this body arrives as the client wrote
     it; no key of that shape belongs to the OpenAI API, so none is let through.
     """

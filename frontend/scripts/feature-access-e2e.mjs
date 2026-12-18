@@ -14,7 +14,6 @@
  *     server refuses creating one - until a personal Allow on Create projects;
  *   - the chat of a project that is the user's alone follows Chat: its Chats
  *     tab says so and the server refuses it, while its rooms keep working;
- *   - Browser extension closed: the server says the extension is not permitted;
  *   - Projects closed as well: the user starts in Media and /app/projects says
  *     it is not enabled; the server refuses /api/projects;
  *   - API keys closed: no new personal key, and the user's key is refused at
@@ -145,7 +144,7 @@ await step("the page is under Chat experience", async () => {
   const link = admin.page.getByRole("link", { name: "Feature Access" }).first();
   expect(await link.isVisible(), "no Feature Access link in the admin menu");
   await admin.page.locator(".feature-access-section__head").first().waitFor({ timeout: 20_000 });
-  for (const name of ["Chat", "Projects", "Create projects", "API keys", "Browser extension"]) {
+  for (const name of ["Chat", "Projects", "Create projects", "API keys"]) {
     const heading = admin.page.getByRole("heading", { name, level: 2, exact: true });
     const section = admin.page.locator("section", { has: heading });
     // A stack may hold rules already: the section says who it is open to either way.
@@ -302,24 +301,6 @@ await step("the chat of a project that is the user's alone follows Chat", async 
     !(await person.page.getByRole("button", { name: "Send decision to Chat" }).isVisible()),
     "the room offers to send a decision to the closed chat",
   );
-});
-
-await step("Browser extension closed: the server says the extension is not permitted", async () => {
-  const before = await (await person.page.request.get(`${BASE}/api/extension/info`)).json();
-  const added = await api("/api/admin/feature-access/rules", {
-    method: "POST",
-    data: { feature: "extension", target_type: "user", target: userId },
-  });
-  expect(added.status() === 201, `adding the extension rule answered ${added.status()}`);
-  const ruleId = (await added.json()).id;
-  try {
-    const info = await (await person.page.request.get(`${BASE}/api/extension/info`)).json();
-    expect(info.permitted === false, `the extension is still permitted (it was ${before.permitted} before)`);
-    const session = await (await person.page.request.get(`${BASE}/api/auth/session`)).json();
-    expect(session.features?.extension === false, "the session still offers the extension");
-  } finally {
-    await api(`/api/admin/feature-access/rules/${ruleId}`, { method: "DELETE" });
-  }
 });
 
 await step("API keys closed: no new key, and the key the user has is refused, then works again", async () => {

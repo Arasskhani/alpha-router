@@ -55,7 +55,7 @@ class TestRules:
     async def test_add_list_change_remove(self, client, admin, user, session_factory):
         headers = _sign_in(client, admin)
         empty = (await client.get(BASE)).json()
-        assert [f["key"] for f in empty["features"]] == ["chat", "projects", "project_create", "api_keys", "extension"]
+        assert [f["key"] for f in empty["features"]] == ["chat", "projects", "project_create", "api_keys"]
         assert all(f["rules"] == [] for f in empty["features"])
 
         added = await client.post(
@@ -185,7 +185,7 @@ class TestCheck:
         assert by_key["project_create"]["title"] == "Create projects"
         assert (by_key["project_create"]["allowed"], by_key["project_create"]["reason"]) == (False, "chat_closed")
         assert by_key["project_create"]["rule_id"] == chat.json()["id"]
-        assert by_key["extension"]["title"] == "Browser extension" and by_key["extension"]["allowed"] is True
+        assert "extension" not in by_key
 
         allow = await client.post(
             f"{BASE}/rules",
@@ -198,17 +198,6 @@ class TestCheck:
         assert (by_key["project_create"]["allowed"], by_key["project_create"]["reason"]) == (True, "user_allow")
         trail = await _trail(session_factory)
         assert any(e.resource_id == "project_create" and e.action == "feature_access_rule_added" for e in trail)
-
-    async def test_the_extension_section_takes_rules(self, client, admin, user):
-        headers = _sign_in(client, admin)
-        resp = await client.post(
-            f"{BASE}/rules",
-            json={"feature": "extension", "target_type": "department", "target": "Ops"},
-            headers=headers,
-        )
-        assert resp.status_code == 201, resp.text
-        listed = {f["key"]: f for f in (await client.get(BASE)).json()["features"]}
-        assert listed["extension"]["deny_count"] == 1
 
     async def test_options_list_groups_and_departments(self, client, admin, user, db_session):
         user.department = "Finance"

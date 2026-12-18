@@ -23,7 +23,6 @@ import {
 } from "../context/ChatModelChromeContext";
 import { PAGE_TITLE } from "../lib/brand";
 import { attachDragScroll } from "../lib/dragScroll";
-import { isDesktopShell } from "../lib/desktopApp";
 import { isProjectWorkspacePath } from "../lib/userPanelNav";
 import { rememberPage } from "./support/lastPage";
 import {
@@ -81,13 +80,10 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
 
   const path = loc.pathname.replace(/\/$/, "") || "/";
   const isChat = path.endsWith("/chat");
-  const isCall = path.endsWith("/call");
   const isProjectWorkspace = isProjectWorkspacePath(path);
-  const isChatLayout = isChat || isCall || isProjectWorkspace;
+  const isChatLayout = isChat || isProjectWorkspace;
   const isDocs = path.endsWith("/docs") || path.endsWith("/manual");
-  const desktop = isDesktopShell();
-  const desktopUserPanel = desktop && (path === "/app" || path.startsWith("/app/"));
-  const home = desktop ? "/app/chat?desktop=1" : path.startsWith("/admin") ? "/admin" : "/app";
+  const home = path.startsWith("/admin") ? "/admin" : "/app";
   // Whether the side panel is a drawer behind the menu button: on a phone
   // always, on a tablet outside the chat pages.
   const drawerLayout = phone || (navDrawerWidth && !isChatLayout);
@@ -161,8 +157,7 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
   }
 
   useEffect(() => {
-    const desktopFlyout = desktopUserPanel && navPeek;
-    if (!desktopFlyout && (!drawerLayout || (!drawerOpen && !navPeek))) return;
+    if (!drawerLayout || (!drawerOpen && !navPeek)) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || escapeBelongsElsewhere(event.target)) return;
       // Navigation on top of the chat history closes first, like a stacked dialog.
@@ -171,7 +166,7 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [desktopUserPanel, drawerLayout, drawerOpen, navPeek]);
+  }, [drawerLayout, drawerOpen, navPeek]);
 
   // Focus follows the drawer in, and comes back to the button that opened it.
   const drawerWasOpen = useRef(false);
@@ -194,12 +189,8 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
   // inert and cleared on the next navigation.
   const openAdminMenu = useCallback(() => {
     flyoutOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (desktop) {
-      setNavPeek((open) => !open);
-      return;
-    }
     setNavPeek(true);
-  }, [desktop]);
+  }, []);
   // One object per change, not per render: ChatPanel's claim effect depends on it.
   const shellMenu = useMemo(
     () => ({ openAdminMenu, phone, drawerOpen: phone && drawerOpen, closeDrawer, claimDrawer }),
@@ -214,12 +205,7 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
         ? " content--dashboard"
         : "";
 
-  // Chat keeps ☰ on the history sidebar; Call has no sidebar, other /app pages use the topbar.
-  const desktopNavTopbar = desktopUserPanel && !isChat;
-
   const layoutClass =
-    (desktop ? " layout--desktop" : "") +
-    (desktopNavTopbar ? " layout--desktop-topbar-nav" : "") +
     (isChatLayout
       ? " layout--chat"
       : path === "/admin" || path === "/app"
@@ -237,7 +223,7 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
       nav={nav}
       className="sidebar-nav"
       onNavigate={() => {
-        if (isChatLayout || desktop) setNavPeek(false);
+        if (isChatLayout) setNavPeek(false);
         setDrawerOpen(false);
       }}
     />
@@ -249,8 +235,8 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
   // is on top on tap.
   const navDrawer = drawerLayout && (!isChatLayout || drawerClaims === 0);
   const navDrawerOpen = navDrawer && drawerOpen;
-  const navFlyoutOpen = (phone && isChat && navPeek) || (desktopUserPanel && navPeek);
-  const showNavFlyout = (isChat && !desktop) || desktopUserPanel;
+  const navFlyoutOpen = phone && isChat && navPeek;
+  const showNavFlyout = isChat;
   const anythingOpen = (drawerLayout && drawerOpen) || navFlyoutOpen;
 
   // On a phone the flyout is a layer of its own: focus goes in with it and
@@ -273,19 +259,15 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
           <SoftKeyboardMarker target={layoutRef} />
           <header className="app-topbar">
             <div className="topbar-left">
-              {drawerLayout || desktopNavTopbar ? (
+              {drawerLayout ? (
                 <button
                   ref={menuButtonRef}
                   type="button"
                   className="topbar-menu-btn"
                   aria-label={anythingOpen ? "Close menu" : "Open menu"}
                   aria-expanded={anythingOpen}
-                  aria-controls={desktopNavTopbar ? undefined : "shell-drawer"}
+                  aria-controls="shell-drawer"
                   onClick={() => {
-                    if (desktopNavTopbar) {
-                      openAdminMenu();
-                      return;
-                    }
                     // With the navigation open over the history, the button
                     // means "close all of it", not "toggle the layer underneath".
                     if (navPeek) {
@@ -330,29 +312,27 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
             ) : null}
             {showNavFlyout ? (
               <div
-                className={`sidebar-flyout${navPeek ? " sidebar-flyout--open" : ""}${desktop ? " sidebar-flyout--desktop-app" : ""}`}
-                onMouseLeave={desktop ? undefined : () => setNavPeek(false)}
+                className={`sidebar-flyout${navPeek ? " sidebar-flyout--open" : ""}`}
+                onMouseLeave={() => setNavPeek(false)}
               >
-                {!desktop ? (
-                  <div
-                    className="sidebar-peek-rail"
-                    title="Menus"
-                    aria-label="Show navigation"
-                    onMouseEnter={() => setNavPeek(true)}
-                  />
-                ) : null}
+                <div
+                  className="sidebar-peek-rail"
+                  title="Menus"
+                  aria-label="Show navigation"
+                  onMouseEnter={() => setNavPeek(true)}
+                />
                 <aside
                   ref={flyoutRef}
                   className={`sidebar sidebar--flyout${navPeek ? " is-open" : ""}`}
                   tabIndex={-1}
                   aria-hidden={navPeek ? undefined : true}
-                  onMouseEnter={desktop ? undefined : () => setNavPeek(true)}
+                  onMouseEnter={() => setNavPeek(true)}
                 >
                   {sidebarInner}
                 </aside>
               </div>
             ) : null}
-            {!desktop && (!isChatLayout || navDrawer) ? (
+            {!isChatLayout || navDrawer ? (
               <aside
                 ref={drawerRef}
                 id="shell-drawer"
@@ -379,7 +359,7 @@ export default function Shell({ nav }: { nav: NavItem[] | NavSection[] }) {
           <UpdateNotice />
           <MailActionToasts />
           {path.startsWith("/app") ? <BudgetNoticeModal /> : null}
-          {!desktop ? <InstallBanner /> : null}
+          <InstallBanner />
           {hasTabBar ? <BottomTabBar /> : null}
         </div>
       </ShellMenuContext.Provider>

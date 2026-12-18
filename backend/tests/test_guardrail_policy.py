@@ -120,7 +120,7 @@ class TestWhatARuleDoes:
         assert (event.action, event.intended_action) == ("monitor", "block")
 
     async def test_route_names_the_model_and_is_not_routed_again_to_it(self, db_session, session_factory, user):
-        from tests.test_extension_browser_tools import _model
+        from tests.chat_stream_test_helpers import _model
 
         model = await _model(db_session, "llama-internal")
         await rule(db_session, action="route", route_model_id=model.id, user_message="Sent to {model}.")

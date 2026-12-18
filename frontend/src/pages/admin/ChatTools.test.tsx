@@ -11,7 +11,6 @@ vi.mock("../../api", () => ({
   formatApiError: (e: unknown) => String(e),
 }));
 vi.mock("../../context/ReadOnlyContext", () => ({ useReadOnly: () => false }));
-// The browser extension card has its own tests (ExtensionSettingsCard.test.tsx) and its own requests.
 
 import { api } from "../../api";
 import ChatTools from "./ChatTools";
@@ -106,13 +105,6 @@ describe("the Chat Tools page", () => {
     await act(async () => manage?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     expect(document.querySelector(".modal-panel--md")).not.toBeNull();
-  });
-
-  it("points at the Browser Extension page for everything but who may use it", async () => {
-    vi.mocked(api).mockResolvedValueOnce([row()]);
-    await render();
-    expect(host.querySelector('a[href="/admin/browser-extension"]')).not.toBeNull();
-    expect(host.textContent).toContain("Browser extension");
   });
 
   it("reports a failed load instead of showing an empty table", async () => {

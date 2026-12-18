@@ -32,7 +32,6 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.extension import ExtensionEvent
 from app.models.security import SecurityAuditEvent
 from app.models.system import SystemSetting
 
@@ -48,10 +47,8 @@ MAX_RETENTION_DAYS = 3650
 #: hold one enormous transaction open.
 _PURGE_BATCH_SIZE = 5000
 
-#: The trails these windows apply to, each with what its detail becomes when
-#: blanked. The browser extension's trail (pages shared, agent steps) keeps a
-#: non-null detail column, so it is emptied rather than nulled.
-_PRUNED_TRAILS: tuple[tuple[Any, str | None], ...] = ((SecurityAuditEvent, None), (ExtensionEvent, "{}"))
+#: The trails these windows apply to, each with what its detail becomes when blanked.
+_PRUNED_TRAILS: tuple[tuple[Any, str | None], ...] = ((SecurityAuditEvent, None),)
 
 
 def _now() -> datetime.datetime:

@@ -65,12 +65,6 @@ export const userManualSections: DocSection[] = [
             </tr>
             <tr>
               <td>
-                <a href="#desktop-install">Windows desktop app</a>
-              </td>
-              <td>Install, connect, Chat, Call, workspace saves</td>
-            </tr>
-            <tr>
-              <td>
                 <a href="#user-chat">Chat</a>
               </td>
               <td>Sessions, models, streaming, attachments, tools, private mode</td>
@@ -289,92 +283,6 @@ export const userManualSections: DocSection[] = [
         </p>
         <p>
           To remove the app, long-press its icon and choose <strong>Remove</strong> or <strong>Uninstall</strong>.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: "desktop-install",
-    title: "Install & connect",
-    group: "Windows desktop app",
-    content: (
-      <>
-        <h2>Install &amp; connect (Windows)</h2>
-        <p>
-          Your organization may offer a <strong>Windows desktop app</strong> in addition to the browser. It talks to the
-          same Alpharouter server as the web; chat history, models and budgets are shared. The side menu matches the web
-          user panel, with an extra <strong>Call</strong> item under <strong>Chat</strong>.{" "}
-          <strong>Administration</strong> is not shown in the desktop app — use a browser for admin work.
-        </p>
-        <h3>First run</h3>
-        <ol>
-          <li>Install from the package your administrator provides (for example <code>alpharouterclient.exe</code>).</li>
-          <li>
-            Enter the <strong>server URL</strong> your administrator gave you (the same <code>https://…</code> address
-            you use in the browser).
-          </li>
-          <li>
-            Choose a <strong>workspace folder</strong> on this PC — a normal directory where the app can save code from
-            chat when you tap <strong>Save</strong> on a code block.
-          </li>
-          <li>Sign in with the same account as the web.</li>
-        </ol>
-        <h3>Change server or folder later</h3>
-        <p>
-          Open <strong>Settings</strong> from the profile menu → <strong>Desktop</strong> tab →{" "}
-          <strong>Server &amp; workspace folder…</strong>. You can reopen the setup wizard without reinstalling.
-        </p>
-        <h3>Navigation</h3>
-        <p>
-          Use the <strong>☰</strong> button at the top of the chat history sidebar to open <strong>Chat</strong> and{" "}
-          <strong>Call</strong>. Tap outside the menu or press Escape to close it.
-        </p>
-        <Note>
-          If the desktop app is disabled for your account, sign-in or connection fails — ask your administrator to grant{" "}
-          <strong>Desktop app</strong> in Chat Tools.
-        </Note>
-      </>
-    ),
-  },
-  {
-    id: "desktop-chat-call",
-    title: "Chat & voice Call",
-    group: "Windows desktop app",
-    content: (
-      <>
-        <h2>Chat &amp; voice Call</h2>
-        <h3>Chat</h3>
-        <p>
-          <strong>Chat</strong> works like the web composer: pick a model, attach files, use tools your administrator
-          allowed, and record voice into the text box (see <a href="#chat-attachments">Attachments &amp; voice</a>). Code
-          blocks show a <strong>Save</strong> button that writes the file into your workspace folder.
-        </p>
-        <h3>Call</h3>
-        <p>
-          <strong>Call</strong> is for hands-free conversation, not typed chat:
-        </p>
-        <ul>
-          <li>Tap <strong>Start call</strong> when a model is selected.</li>
-          <li>
-            Speak naturally — the app listens, sends your words to the model, then <strong>speaks the answer</strong>{" "}
-            (using the language it detects from your speech). You do not press Send between turns.
-          </li>
-          <li>
-            Use the microphone and speaker icons to mute yourself or mute spoken replies; the red control ends the call.
-          </li>
-          <li>
-            When you are done, <strong>Summarize to chat</strong> posts a short bullet summary into Chat and opens Chat,
-            or simply end the call without summarizing.
-          </li>
-        </ul>
-        <Warn>
-          Spoken replies use Windows text-to-speech. Install the right voice/language pack for Persian or other languages
-          if playback is missing or wrong. Private Mode rules for voice uploads still apply on the server.
-        </Warn>
-        <h3>Connected computers (browser Settings)</h3>
-        <p>
-          In the <strong>web</strong> Settings → <strong>Desktop</strong> tab you can see PCs where you signed in with
-          the Windows app and disconnect one you no longer use.
         </p>
       </>
     ),
@@ -862,9 +770,8 @@ export const userManualSections: DocSection[] = [
           <li>Costs count against your monthly budget like other paid requests.</li>
         </ul>
         <Note>
-          Voice <em>recording</em> (microphone → transcript into the composer) is separate from Text to Speech. On the
-          Windows app, <a href="#desktop-chat-call">Call</a> is a full spoken back-and-forth loop; recording in Chat only
-          fills the text box. See <a href="#chat-attachments">Attachments &amp; voice</a>.
+          Voice <em>recording</em> (microphone → transcript into the composer) is separate from Text to Speech:
+          recording in Chat only fills the text box. See <a href="#chat-attachments">Attachments &amp; voice</a>.
         </Note>
       </>
     ),
@@ -1085,8 +992,8 @@ export const userManualSections: DocSection[] = [
         <h2>Guardrails</h2>
         <p>
           Your organisation may set Guardrails: rules that keep certain data — card numbers, national codes, keys,
-          internal names — from being sent to AI models. They apply to the web chat, attached files, the browser
-          extension, API keys and the web tools, in Private mode too.
+          internal names — from being sent to AI models. They apply to the web chat, attached files, API keys
+          and the web tools, in Private mode too.
         </p>
         <ul>
           <li>
@@ -1209,422 +1116,6 @@ export const userManualSections: DocSection[] = [
     ),
   },
 
-  // ── Browser extension ─────────────────────────────────────────────────────
-  {
-    id: "extension-install",
-    title: "Install the extension",
-    group: "Browser extension",
-    content: (
-      <>
-        <h2>Install the extension</h2>
-        <p>
-          The Alpharouter extension for <strong>Chrome</strong> and <strong>Edge</strong> puts Alpharouter in the
-          browser&apos;s side panel, next to whatever page you are on. It belongs to your organization&apos;s server:
-          a copy downloaded from one Alpharouter works only with that one.
-        </p>
-        <h3>If your organization installs it</h3>
-        <p>
-          IT can install it on managed computers with Group Policy. It then appears in the browser by itself and
-          updates by itself: pin it to the toolbar and choose <strong>Connect</strong>.
-        </p>
-        <h3>Installing it yourself</h3>
-        <ol>
-          <li>
-            Open <strong>Settings → Extension</strong> and choose <strong>Download</strong>. The page shows the steps
-            for Chrome or Edge.
-          </li>
-          <li>Unzip the file and keep the folder: the browser runs the extension from it.</li>
-          <li>
-            Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>), turn on{" "}
-            <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and select the folder.
-          </li>
-          <li>Pin Alpharouter to the toolbar and open it.</li>
-        </ol>
-        <p>
-          The side panel tells you when a newer version is out. To update, download again, unzip over the same
-          folder, and press reload on the extension&apos;s card. <code>Alt+Shift+A</code> opens the panel.
-        </p>
-        <Note>
-          The Extension tab says so when the extension is not enabled for your account, or when the server cannot
-          hand it out yet. Both are for your administrator to change.
-        </Note>
-      </>
-    ),
-  },
-  {
-    id: "extension-connect",
-    title: "Connect and disconnect a browser",
-    group: "Browser extension",
-    content: (
-      <>
-        <h2>Connect and disconnect a browser</h2>
-        <p>
-          Choose <strong>Connect</strong> in the side panel. A tab opens on your Alpharouter; sign in there if you
-          need to, check that it names your account, and choose <strong>Connect</strong> again. The tab says{" "}
-          <em>Connected</em> and closes by itself, and the side panel is ready.
-        </p>
-        <ul>
-          <li>
-            The extension has its own sign-in, separate from the Alpharouter tabs in the same browser, and it can do
-            only what the extension does: chat, your chat history, and its own pages. Never settings, keys or
-            administration.
-          </li>
-          <li>
-            <strong>Settings → Extension → Connected browsers</strong> lists every browser you connected, when it was
-            last used and from where. <strong>Disconnect</strong> ends that browser&apos;s connection at once.
-          </li>
-          <li>
-            The side panel&apos;s <strong>⋯ → Disconnect</strong> ends its own connection.{" "}
-            <strong>Signing out of Alpharouter disconnects every browser too.</strong>
-          </li>
-          <li>A connection that is not used for 30 days ends by itself, and none lasts longer than 180 days.</li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: "extension-chat",
-    title: "Chat and pages in the side panel",
-    group: "Browser extension",
-    content: (
-      <>
-        <h2>Chat and pages in the side panel</h2>
-        <p>
-          The side panel is a chat like the one in Alpharouter, with the models you may use. Its chats are saved to
-          your history and carry on in the web app; <strong>⋯ → Private chat</strong> keeps nothing, as{" "}
-          <a href="#private-mode">Private mode</a> does.
-        </p>
-        <h3>Asking about pages</h3>
-        <DocsTable>
-          <thead>
-            <tr>
-              <th>How</th>
-              <th>What goes with your question</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <strong>This page</strong> (below the message box)
-              </td>
-              <td>
-                The readable text of the page next to the panel. The first time on a site, Chrome may ask you to
-                allow Alpharouter there.
-              </td>
-            </tr>
-            <tr>
-              <td>
-                Right-click the page → <strong>Summarize this page</strong>; right-click selected text →{" "}
-                <strong>Explain</strong>, <strong>Translate … to Persian</strong> or{" "}
-                <strong>Ask Alpharouter about …</strong>
-              </td>
-              <td>The page, or the text you selected.</td>
-            </tr>
-            <tr>
-              <td>
-                <strong>+ Tab</strong>, or <code>@</code> and part of a tab&apos;s title
-              </td>
-              <td>Up to four other tabs of the window, with the next question only.</td>
-            </tr>
-            <tr>
-              <td>
-                Right-click → <strong>Send a screenshot to Alpharouter</strong>, or the <strong>Screenshot</strong>{" "}
-                button when your organization lets the extension read every site
-              </td>
-              <td>A picture of what the tab shows, for a model that reads images.</td>
-            </tr>
-            <tr>
-              <td>A PDF open in a tab</td>
-              <td>
-                Its text, read by the server. The PDF is kept in your <a href="#user-media">Media</a>, as a chat
-                attachment is, so this is not offered in a Private chat.
-              </td>
-            </tr>
-          </tbody>
-        </DocsTable>
-        <ul>
-          <li>
-            Only what you could see goes: hidden text, form fields and what you typed into them stay out, and so do
-            query strings in addresses.
-          </li>
-          <li>
-            Your administrator decides which sites may be read and which models may receive page content; the panel
-            says when a site or a model is not allowed.
-          </li>
-          <li>
-            A page is untrusted: whoever wrote it can write instructions for the model. So a turn that carries a
-            page is answered <strong>without your memory, work profile or project context</strong>, nothing is
-            learned from it, and later turns of that chat are treated the same way. In the web app such answers are
-            labelled <em>From a page on …</em>, and their images are shown as links, never loaded.
-          </li>
-          <li>
-            In every answer, an image from another site is shown as a link you can open, not loaded on its own:
-            the model chooses that address, and a page, a document or a file it read could ask for one that carries
-            your conversation away. Images stored in Alpharouter are shown as usual.
-          </li>
-        </ul>
-        <h3>More</h3>
-        <ul>
-          <li>
-            <strong>Insert</strong> under an answer types it into the field you left focused on the page — never
-            into a password, card or code field.
-          </li>
-          <li>
-            Type <code>/</code> at the start of the message box for quick prompts: a few built in, and your own from{" "}
-            <strong>⋯ → Saved prompts</strong>. Saved prompts stay in this browser.
-          </li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: "extension-agent",
-    title: "The browser agent",
-    group: "Browser extension",
-    content: (
-      <>
-        <h2>The browser agent</h2>
-        <p>
-          When your administrator allows it, the side panel has an <strong>Agent</strong> tab: describe a task, and
-          Alpharouter carries it out in the tab next to the panel — reading the page, clicking, typing, choosing,
-          opening pages — each step shown in the panel as it happens. It starts with the page already read for the
-          model, and in Plan and Auto mode it fills a whole form in one step, so a small task takes a few model turns,
-          not one per field.
-        </p>
-        <h3>Who decides</h3>
-        <DocsTable>
-          <thead>
-            <tr>
-              <th>Kind of step</th>
-              <th>Examples</th>
-              <th>What happens</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Looking</td>
-              <td>Reading the page, listing tabs, scrolling, waiting; a search box and its Search button</td>
-              <td>Goes ahead, except on a site the page went to by itself: you are asked first.</td>
-            </tr>
-            <tr>
-              <td>Acting</td>
-              <td>A click, typing, choosing an option, a key, another page of the same site</td>
-              <td>
-                <strong>Ask</strong> mode: you are asked first. <strong>Plan</strong> mode: the agent proposes a plan
-                and the sites it will work on and waits for you to approve it once; then it acts on those sites without
-                asking each time. <strong>Auto</strong> mode (when your administrator turned it on): a review model
-                checks each action against your task, and asks you when it is not sure. Your administrator chooses
-                which modes are offered and which one a run starts in; the panel remembers the one you last chose
-                until your administrator changes the default. The sites your task names (<em>on github.com</em>,{" "}
-                <em>در دیجی‌کالا</em>), and every page of a site the run already works on, count as the run&apos;s own
-                sites: going there does not ask.
-              </td>
-            </tr>
-            <tr>
-              <td>Sensitive</td>
-              <td>
-                Sending a form (but not a search); a button that sends, submits, deletes, confirms, shares, accepts,
-                transfers, downloads or publishes; an <em>Upgrade</em>, <em>Subscribe</em> or <em>Start free trial</em> button;
-                Enter in a message box; a one-letter key pressed outside a text field (sites use them to archive,
-                delete or send); a short number typed where a page asks for a code; a button with no name, whose
-                purpose nobody can tell; going to another site, or working on one the page went to by itself
-              </td>
-              <td>Always asks you, in either mode.</td>
-            </tr>
-            <tr>
-              <td>Refused</td>
-              <td>
-                Typing into a password, card, one-time-code or identity field, and typing a card number, a bank
-                account number (IBAN or Sheba) or a national ID into any field; buying, paying, bidding or
-                donating; selling, trading or moving money; a CAPTCHA; a site your administrator blocks; any address
-                of Alpharouter itself
-              </td>
-              <td>Never happens; the agent is told why.</td>
-            </tr>
-          </tbody>
-        </DocsTable>
-        <p>
-          The approval card says what will happen — the whole address that will open, the text that will be typed,
-          the option that will be chosen, where a form goes.{" "}
-          <strong>Deny</strong> refuses that action and any others the agent planned alongside it, and the agent is
-          told not to look for a way around your answer. When it needs something only you know, it asks in the
-          panel. <strong>Allow</strong> has the keyboard, so Enter answers it; a card that waits for you turns the
-          border on the page amber and, while you are on the Chat tab, puts a dot on the Agent tab.
-        </p>
-        <p>
-          In <strong>Ask</strong> mode, a card about an ordinary action — a click, typing, a choice on a site —
-          also offers <strong>Allow on</strong> <em>site</em> <strong>for this run</strong>: the agent then does
-          such actions on that site without asking again until the run ends. It never covers what always asks
-          (sending, deleting, another site, the rows above) or what is refused, and it is forgotten when the run
-          ends. The rules read a button by its whole label, in English and Persian: <em>ورود | ثبت‌نام</em> is a
-          sign-in link, a bare <em>لغو</em> or <em>تایید</em> is an ordinary click, and one that says what it
-          cancels or confirms (<em>لغو سفارش</em>, <em>تایید انتقال</em>) always asks. A link that only mentions
-          prices or buying (<em>Pricing</em>, <em>خرید آنلاین</em>) is an ordinary click; a form that buys still asks,
-          and paying is still refused.
-        </p>
-        <p>
-          A card about sending a form, a download, an upload or a page&apos;s own question also offers{" "}
-          <strong>Allow</strong> <em>sending forms</em> <strong>on</strong> <em>site</em> <strong>for this run</strong>{" "}
-          (or downloads, uploads, the page&apos;s questions): the same kind of action on that site goes ahead until
-          the run ends. Sending a message, deleting, and the refused list are never covered.
-        </p>
-        <p>
-          When your administrator allows it, a card about an ordinary action also offers{" "}
-          <strong>Always allow on</strong> <em>site</em>: that site becomes a <strong>trusted site</strong>, and the
-          agent&apos;s ordinary actions there go ahead in every run without a card or a review. What always asks
-          still asks there. The sites you trust are listed under <strong>Trusted sites</strong> at the top of the
-          Agent tab, each with a button to remove it; they are kept in this browser only.
-        </p>
-        <p>
-          <strong>Plan mode</strong> is a good fit for longer, mostly-on-its-own work: the agent looks first, then
-          shows you a short plan and the sites it means to work on. Approve it once and it carries on across those
-          sites without stopping at every step — but it still asks before it sends, deletes, leaves the planned sites,
-          or does anything on the always-ask list, and the refused list is never allowed. Deny the plan to have it try
-          a different approach.
-        </p>
-        <h3>Stopping</h3>
-        <ul>
-          <li>
-            <strong>Stop</strong> in the panel, or on the banner the agent shows on the page it works on, ends the
-            run at once.
-          </li>
-          <li>
-            <strong>Taking over pauses it.</strong> Click, type or scroll on the page the agent is working on and
-            it stops what it was about to do; the banner says <em>You took over</em> and offers <strong>Resume</strong>,
-            and so does the panel. Nothing happens on that page until you press Resume (or Stop). After a resume the
-            agent looks at the page again before it acts, since you may have changed it.
-          </li>
-          <li>
-            A run also ends when the agent says it is done, at your administrator&apos;s step or time limit, or after
-            three failed steps in a row (or five refused ones). Closing the side panel ends it too. Your administrator may also limit how
-            many tabs a run opens and how many runs you start in a day.
-          </li>
-          <li>
-            While the model works out its next step the panel says <em>Thinking… (model, 25 s)</em>, with its words
-            as they come. A step that gets nothing back for a minute and a half is tried once more, and the panel
-            says so; one still going after four minutes ends with the reason, since asking again would take as long; a page that does not answer within 15 seconds (a busy page, or one waiting on a dialog) is left,
-            and the agent is told. If the model only says what it will do without doing it, it is reminded once; a
-            second time, the run ends as <em>Stopped: the model did not act</em> — never as finished.
-          </li>
-          <li>
-            When a page asks something itself — an <em>alert</em>, a <em>Are you sure?</em>, a question, or{" "}
-            <em>Leave this page?</em> — the agent closes a plain message and tells the model what it said; a
-            question comes to you as a card (Allow accepts it, Deny dismisses it), unless your administrator lets the
-            agent answer them.
-          </li>
-          <li>
-            Your administrator can stop every run at once. Yours then ends at its next step and the panel says so;
-            start it again and it runs normally.
-          </li>
-          <li>
-            The tab the agent works in — the one you started from as well as the ones it opens — is grouped under{" "}
-            <strong>Alpharouter</strong> in the tab strip, and its page carries a coloured border from the first step:
-            cyan while the agent works, amber while it waits for you, grey while you have taken over. The toolbar
-            button carries a dot in the same colour, so you can see it from any tab. When the run ends the border goes
-            and your own tab leaves the group, back where it was.
-          </li>
-        </ul>
-        <h3>How it keeps track</h3>
-        <ul>
-          <li>
-            After each action the agent is told what it hit, where the keyboard is now and what that field holds
-            (never a password or card field&apos;s), and what the page said — <em>Message sent</em>, <em>Enter a
-            valid address</em>, a dialog that opened — so it types into the field it means and checks the result
-            before it says it is done. When one action does not go through, it looks again before the next.
-          </li>
-          <li>
-            It reads the page with what matters first: an open window such as a mail&apos;s compose box, then the
-            part of the page you are typing in, then what is on screen. Lists that scroll inside the page (an
-            inbox, a chat), styled checkboxes and switches, editors that sit in a frame of the same site, and
-            recipients that turn into chips when you press Enter all work.
-          </li>
-        </ul>
-        <Warn>
-          The agent acts in your own signed-in tabs, as you. Read the approval cards, and prefer Ask mode on sites
-          where a wrong click costs something. Without full control (below) it works through the page&apos;s own
-          events, so a few sites that accept only real keyboard and mouse input will not react to it.
-        </Warn>
-        <h3>Full control</h3>
-        <p>
-          When your administrator has turned on <strong>Full control</strong> and given you the{" "}
-          <strong>Browser Control</strong> tool, the agent can also see the page as an image and use a real mouse
-          and keyboard on it — the input a page cannot tell from yours, so canvases, menus that open on hover, drag
-          and drop and sites that ignore scripted events all work. Choose a model that reads images; with any
-          other model the run goes on without full control, and the panel says so.
-        </p>
-        <ul>
-          <li>
-            While it works, the page glows at its edge — cyan while working, amber while waiting for you, grey when
-            paused, red on an error — on every page it reaches, and a small cursor moves to each target, with a
-            ripple where it clicks and an outline around what it is about to act on. Its banner, with Stop, is a
-            small pill at the top centre of the page: it never covers the page&apos;s own buttons, and only its Stop
-            and Resume take a click.
-          </li>
-          <li>
-            Screenshots and clicks work at any display scaling (a laptop at 125 % or 150 %), any window size, and
-            on a page scrolled down; when the agent opens or switches to another tab, full control goes with it. On a
-            page Chrome does not let it control (a New Tab page, the Web Store) it works without it, and takes it
-            again on the next page that allows it.
-          </li>
-          <li>
-            Its clicks and typing by the page&apos;s own names use the real mouse and keyboard too: it clicks a field,
-            checks the keyboard went there, then types — starting a message above your signature — and after each
-            step it takes a fresh screenshot to see what happened (your administrator can turn that off).
-          </li>
-          <li>
-            Chrome shows its <em>&quot;Alpharouter started debugging this browser&quot;</em> bar above the page
-            for the length of a run. <strong>Cancel</strong> on that bar stops the run, like Stop.
-          </li>
-          <li>
-            The same rules apply: a click is judged by what is under the point, typing by the field that has the
-            focus. Nothing is typed into a password field, nothing is bought, and sensitive actions ask first. Right
-            before the mouse presses, the agent looks again at what is under the point — if the page moved or changed,
-            it does not press, and takes a fresh screenshot instead. Answering a card in the panel leaves the page as
-            it was: a list of suggestions under a field stays open.
-          </li>
-          <li>
-            Some things it never does, whatever you ask: buy, pay or trade, create an account, delete for good,
-            download a program, or solve a CAPTCHA (that one is yours — solve it, then tell it to go on). It leaves a
-            payment page or a sign-in to you. Your administrator may also mark sites the agent only reads, or never
-            touches at all.
-          </li>
-          <li>
-            Screenshots go to the model and nowhere else: they are never saved, and only the last few stay in the
-            run. Your administrator can keep screenshots of your organization&apos;s own sites to chosen models.
-          </li>
-          <li>
-            Full control adds the <em>debugger</em> permission to the extension. When your administrator turns it
-            on, download the extension again from Settings → Extension and load the new package.
-          </li>
-        </ul>
-        <h3>Its model</h3>
-        <ul>
-          <li>
-            The Agent tab lists the models your administrator chose for the agent — or, when none are chosen, the
-            ones that passed Alpharouter&apos;s check that a model sees the page and clicks where it means. The one
-            your administrator recommends is marked <em>(recommended)</em> and chosen for you.
-          </li>
-          <li>
-            <strong>Auto Router</strong> is not offered for the agent: it would pick another model at every step,
-            one that may not see the page or use the agent&apos;s tools.
-          </li>
-          <li>
-            When the provider refuses a step, the panel shows its own reason — for example that no endpoint of the
-            model takes tools or images — so you know to choose another model. A model that thinks for a long while
-            before it acts keeps its connection open meanwhile, so the step is not dropped for being quiet.
-          </li>
-        </ul>
-        <p>
-          A finished run is saved to your chat history as one chat: your task, and one answer with how it ended and
-          the list of steps — never page text, screenshots or what was typed. The panel links to it when it is saved.
-          Tick <strong>Private run</strong> before you start (offered when you have Private Mode and your
-          administrator allows private runs) to keep a run out of your history; your administrator can also turn
-          saving off for everyone. Either way each step is recorded for your administrators — the tool, the site,
-          whether you approved it, and how it ended; for typing, only how many characters, never the text.
-        </p>
-      </>
-    ),
-  },
   // ── Projects ──────────────────────────────────────────────────────────────
   {
     id: "user-projects",
@@ -2083,18 +1574,6 @@ export const userManualSections: DocSection[] = [
             your administrator. For SAML / OIDC accounts, signing out is recorded by the identity provider, not here.
           </li>
         </ul>
-        <h3>Extension</h3>
-        <p>
-          Download the browser extension, see the browsers you connected and disconnect them. See{" "}
-          <a href="#extension-install">Install the extension</a>.
-        </p>
-        <h3>Desktop</h3>
-        <p>
-          Lists Windows installations signed in as you and lets you disconnect a machine. In the{" "}
-          <strong>Windows desktop app</strong>, this tab also offers <strong>Server &amp; workspace folder…</strong> to
-          change where the app connects and where code saves go. See{" "}
-          <a href="#desktop-install">Install &amp; connect (Windows)</a>.
-        </p>
         <h3>API Key</h3>
         <p>
           Create one <strong>personal API key</strong> for OpenAI-compatible tools (scripts, IDEs, Kilo Code). Usage debits your monthly budget (same
@@ -2181,9 +1660,8 @@ export const userManualSections: DocSection[] = [
       <>
         <h2>When Chat, Projects or other features are missing</h2>
         <p>
-          Your administrator can turn <strong>Chat</strong>, <strong>Projects</strong>, creating projects, your{" "}
-          <strong>personal API key</strong> or the <strong>browser extension</strong> off for your account, your group
-          or your department. Chat or Projects then leaves your menu, and opening it by its address says it isn&apos;t
+          Your administrator can turn <strong>Chat</strong>, <strong>Projects</strong>, creating projects or your{" "}
+          <strong>personal API key</strong> off for your account, your group or your department. Chat or Projects then leaves your menu, and opening it by its address says it isn&apos;t
           enabled for you; Settings says so for your API key.
         </p>
         <ul>
@@ -2208,11 +1686,6 @@ export const userManualSections: DocSection[] = [
           <li>
             Nothing is deleted: your chats and projects are there again when your administrator turns the section back
             on.
-          </li>
-          <li>
-            With the <strong>browser extension</strong> off you cannot download it or connect a browser, and a
-            connected one says it isn&apos;t enabled for your account. See{" "}
-            <a href="#extension-install">browser extension</a>.
           </li>
         </ul>
         <Note>Ask your administrator if you need a section you don&apos;t see.</Note>

@@ -32,8 +32,8 @@ def request_log_app(source: str | None, client_app: str | None) -> str:
     """The App column of a request log row.
 
     Chat turns (and their helper calls, "… (helper:title)") read as the chat
-    itself, except the browser extension's, which say so; any other client is
-    named as it announced itself.
+    itself, except those the former browser extension made, which still say so;
+    any other client is named as it announced itself.
     """
     client = (client_app or "").strip()
     if (source or "").strip().lower() == "alpha_router_chat":

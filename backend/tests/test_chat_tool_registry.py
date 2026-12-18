@@ -70,14 +70,6 @@ class TestTheRegistryIsWellFormed:
         assert spec.icon in KNOWN_ICONS
         assert spec.default_access in ("public", "private")
 
-    def test_the_extension_tools_are_registered_but_never_asked_for_by_a_chat_turn(self):
-        """The browser extension is governed here, but the composer has no toggle for it."""
-        assert TOOL_BY_KEY["browser_extension"].default_access == "public"
-        assert TOOL_BY_KEY["browser_agent"].default_access == "private"
-        assert {"browser_extension", "browser_agent"}.isdisjoint(REQUEST_TOOL_KEYS)
-        body = {"tools": {"browser_extension": True, "browser_agent": True}, "browser_agent": True}
-        assert requested_tool_keys(body) == frozenset()
-
     def test_the_client_draws_every_icon_the_registry_may_send(self):
         """An icon the client does not know renders as a generic glyph on the admin page."""
         source = Path(__file__).resolve().parents[2] / "frontend" / "src" / "components" / "ChatToolIcon.tsx"

@@ -45,7 +45,6 @@ describe("project-owned naming contracts", () => {
       modelsView: "alpha_router_models_view",
       mediaView: "alpha_router_media_view",
       installPrompt: "alpha_router_install_prompt",
-      afterLogin: "alpha_router_after_login",
       emailFlow: "alpha_router_email_flow",
       justSignedIn: "alpha_router_just_signed_in",
     });

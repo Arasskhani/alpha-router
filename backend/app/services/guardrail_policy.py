@@ -53,19 +53,18 @@ from app.services.resource_access_service import ResourceAccessSubject, evaluate
 
 logger = logging.getLogger(__name__)
 
-CHANNELS = ("chat", "attachments", "context", "extension", "gateway", "web_search", "web_fetch")
+CHANNELS = ("chat", "attachments", "context", "gateway", "web_search", "web_fetch")
 CHANNEL_LABELS = {
     "chat": "Chat messages",
     "attachments": "Attached files",
     "context": "Context the platform adds (memory, project files, knowledge)",
-    "extension": "Browser extension",
     "gateway": "Gateway (API keys)",
     "web_search": "Web search queries",
     "web_fetch": "Web fetch addresses",
 }
 #: Channels where a text can be masked or sent elsewhere; an address or a query can only be stopped.
-ROUTABLE_CHANNELS = frozenset({"chat", "attachments", "extension", "gateway"})
-REDACTABLE_CHANNELS = frozenset({"chat", "attachments", "context", "extension", "gateway", "web_search"})
+ROUTABLE_CHANNELS = frozenset({"chat", "attachments", "gateway"})
+REDACTABLE_CHANNELS = frozenset({"chat", "attachments", "context", "gateway", "web_search"})
 
 TRUST_LEVELS = ("internal", "trusted", "public")
 TRUST_LABELS = {"internal": "Internal", "trusted": "Trusted external", "public": "Public"}
@@ -358,7 +357,7 @@ def message_segments(
 
     ``channel`` is ``chat`` for the web chat - then what a person typed and the
     files they attached are told apart - or one channel for every text
-    (``extension``, ``gateway``, ``context``).
+    (``gateway``, ``context``).
     """
     skipped = set(skip)
     out: list[Segment] = []

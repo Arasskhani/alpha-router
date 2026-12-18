@@ -1220,8 +1220,8 @@ async def stream_chat(  # noqa: C901 -- Phase 4 split; complexity must not grow
                 # server slot -- for the whole stream (minutes). ~32 concurrent
                 # gateway streams per worker then exhaust the pool.
                 await _end_request_transaction(db)
-                # A browser agent step (the only turn with function tools) may think a minute before its first token:
-                # the connection is kept alive meanwhile, so no proxy on the way closes it for being silent.
+                # A turn with function tools may think a minute before its first token: the connection is kept
+                # alive meanwhile, so no proxy on the way closes it for being silent.
                 chunks = live_chunks = chunks_kept_alive(attempt, keep_alive=bool(completion_kwargs.get("tools")))
                 async for chunk in chunks:
                     if chunk is KEEP_ALIVE:
@@ -1315,8 +1315,7 @@ async def stream_chat(  # noqa: C901 -- Phase 4 split; complexity must not grow
                     if web_tools is not None and offered_tools
                     else []
                 )
-                # A reply of tool calls alone (the browser extension's agent) has no
-                # words and is not empty.
+                # A reply of tool calls alone has no words and is not empty.
                 empty_completion = not iteration_content.strip() and not (attempt.has_tool_calls and offered_tools)
                 attempt_error = "Upstream model returned an empty completion." if empty_completion else None
                 # Stopped before a word came (while the model thought, kept alive): cancelled, not the model's failure.
@@ -1855,8 +1854,7 @@ def _finish_cut_short(attempt: ProviderAttempt) -> str:
     from what did arrive, as it does for a stream that ends without usage.
     Booked without it, the attempt had no usage and was priced at nothing:
     stopping a reply just before its last chunk made the reply free, and so did
-    stopping one of the browser agent's steps, whose tool calls are all it
-    generates.
+    stopping a reply of tool calls alone.
 
     Synchronous, because it runs in ``stream_chat``'s cancellation handlers. If
     the estimate fails, the attempt is booked without one, as before, rather

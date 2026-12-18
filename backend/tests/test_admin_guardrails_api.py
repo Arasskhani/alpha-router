@@ -169,7 +169,7 @@ class TestRules:
         assert resp.status_code == 400 and reason in resp.json()["detail"], resp.text
 
     async def test_route_to_an_enabled_model(self, client, db_session, admin):
-        from tests.test_extension_browser_tools import _model
+        from tests.chat_stream_test_helpers import _model
 
         model = await _model(db_session, "llama-internal")
         headers = sign_in(client, admin)

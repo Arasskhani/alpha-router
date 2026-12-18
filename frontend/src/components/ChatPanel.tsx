@@ -170,16 +170,6 @@ import {
   type VoiceLang,
 } from "../lib/voiceInput";
 import { wavFromRecording } from "../lib/audioWav";
-import { desktopChatPath, isDesktopShell } from "../lib/desktopApp";
-import DesktopCallBar from "./chat/DesktopCallBar";
-import { IconPhone } from "./chat/DesktopCallIcons";
-import { useDesktopVoiceCall, type DesktopCallHandlers } from "../hooks/useDesktopVoiceCall";
-import {
-  speakableReply,
-  speakReply,
-  speakReplyFromServer,
-  voiceCallUserPrompt,
-} from "../lib/desktopVoiceCall";
 import { fetchAttachmentPolicy } from "../lib/attachmentPolicy";
 import { useFileDrop } from "../hooks/useFileDrop";
 import {
@@ -523,11 +513,7 @@ type ChatPanelProps = {
   /** The server closed this project's chat for the person (their Chat is closed and the project is
    * theirs alone): load and poll none of it. */
   projectChatClosed?: boolean;
-  /** Windows desktop: full-page voice call (not the text chat composer). */
-  desktopCallSurface?: boolean;
 };
-
-type CallTranscriptLine = { role: "user" | "assistant"; text: string };
 
 export default function ChatPanel({
   projectId,
@@ -540,7 +526,6 @@ export default function ChatPanel({
   hideChatSidebar = false,
   onProjectChatFocus,
   projectChatClosed = false,
-  desktopCallSurface = false,
 }: ChatPanelProps = {}) {
   const accountReadOnly = useReadOnly();
   const readOnly = accountReadOnly || projectReadOnly;
@@ -712,20 +697,6 @@ export default function ChatPanel({
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [screenshotFrame, setScreenshotFrame] = useState<ScreenshotFrame | null>(null);
   const screenshotFrameRef = useRef<ScreenshotFrame | null>(null);
-  const desktopShell = isDesktopShell();
-  const voiceCallEnabled = desktopShell && desktopCallSurface;
-  const [callLines, setCallLines] = useState<CallTranscriptLine[]>([]);
-  const [summarizeBusy, setSummarizeBusy] = useState(false);
-  const callSessionBootRef = useRef(false);
-  const callHandlersRef = useRef<DesktopCallHandlers>({
-    lang: "auto",
-    blockedReason: null,
-    transcribe: async () => "",
-    sendAndRead: async () => "",
-    speakReply: async () => false,
-    onError: () => {},
-  });
-  const desktopCall = useDesktopVoiceCall(voiceCallEnabled, callHandlersRef);
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   /** Server passes still running after stop, while usable preview text is already shown. */
@@ -3255,28 +3226,7 @@ export default function ChatPanel({
     maybeNotifyReplyReady(sessionId, key, content);
   }
 
-  function startVoiceCallSession() {
-    if (readOnly) return;
-    const m = resolveNewChatModel(models, model, defaultModel);
-    if (!m) {
-      setChatError("No model available.");
-      return;
-    }
-    const freshTools = copyFreshChatTools();
-    const s = createSession(m, "Voice call", freshTools);
-    flushSync(() => {
-      persistSessions((prev) => [s, ...prev], { debounce: false, metadataSessionIds: [s.id] });
-      activeIdRef.current = s.id;
-      pinScrollToBottomRef.current = true;
-      setActiveId(s.id);
-      setModel(m);
-      setMessages([]);
-      setChatTools(freshTools);
-    });
-    seedProjectComposerCache(s, freshTools);
-    setCallLines([]);
-    setChatError("");
-  }
+
 
   function startNewChat() {
     if (readOnly) return;
@@ -6569,95 +6519,6 @@ export default function ChatPanel({
     }
   }
 
-  callHandlersRef.current = {
-    lang: voiceRecordingLang,
-    blockedReason: !model
-      ? "Choose a model below."
-      : activePrivateMode
-        ? "Voice calls upload audio and are off in Private Mode."
-        : null,
-    onError: (message) => setChatError(message),
-    transcribe: async (blob, extension, durationSeconds) => {
-      let uploadBlob = blob;
-      let uploadExtension = extension;
-      let uploadDuration = durationSeconds;
-      try {
-        const wav = await wavFromRecording(blob);
-        uploadBlob = wav.blob;
-        uploadExtension = "wav";
-        uploadDuration = wav.durationSeconds;
-      } catch {
-        /* models that accept the original recording still work */
-      }
-      const sid = activeIdRef.current || ensureActiveSession();
-      return postVoiceForTranscript(uploadBlob, uploadExtension, sid, uploadDuration);
-    },
-    sendAndRead: async (text) => {
-      const sid = ensureActiveSession();
-      if (!sid) throw new Error("Choose a model below.");
-      setCallLines((lines) => [...lines, { role: "user", text }]);
-      const prompt = desktopCallSurface ? voiceCallUserPrompt(text, voiceRecordingLang) : text;
-      await executePromptTurn(sid, prompt, []);
-      const reply = [...getSessionMessages(sid)].reverse().find((message) => message.role === "assistant");
-      const content = reply?.content ?? "";
-      const shown = speakableReply(content) || content;
-      if (shown) setCallLines((lines) => [...lines, { role: "assistant", text: shown }]);
-      return content;
-    },
-    speakReply: async (reply, transcript) => {
-      if (desktopCallSurface && models.length) {
-        const chatModel =
-          models.find((m) => m.id === model) ||
-          models.find((m) => m.external_id === model) ||
-          models[0];
-        const speechModel =
-          (chatModel ? resolveConcreteSpeechModel(models, chatModel) : undefined) ??
-          findSpeechGenerationFallbackModel(models);
-        if (speechModel && modelSupportsSpeech(speechModel, models)) {
-          const voice = resolveSpeechVoiceForModel(speechModel, chatToolsRef.current.speechVoice);
-          const fromServer = await speakReplyFromServer(reply, speechModel.id, voice);
-          if (fromServer) return true;
-        }
-      }
-      return speakReply(reply, voiceRecordingLang, transcript);
-    },
-  };
-
-  useEffect(() => {
-    if (!desktopCallSurface || !chatsHydrated || readOnly || callSessionBootRef.current) return;
-    if (!models.length) return;
-    callSessionBootRef.current = true;
-    startVoiceCallSession();
-  }, [desktopCallSurface, chatsHydrated, readOnly, models.length]);
-
-  async function summarizeCall() {
-    if (summarizeBusy || !callLines.length) return;
-    setSummarizeBusy(true);
-    setChatError("");
-    try {
-      if (desktopCall.active) desktopCall.endCall();
-      const sid = activeIdRef.current || ensureActiveSession();
-      if (!sid) throw new Error("Choose a model below.");
-      const brief = callLines
-        .map((line) => `${line.role === "user" ? "User" : "Assistant"}: ${line.text}`)
-        .join("\n");
-      const prompt = [
-        "Summarize this voice conversation for chat history.",
-        "Use the same language the user spoke in.",
-        "Be concise (bullet points).",
-        "",
-        "Transcript:",
-        brief,
-      ].join("\n");
-      await executePromptTurn(sid, prompt, []);
-      navigate(desktopChatPath());
-    } catch (err) {
-      setChatError(err instanceof Error ? err.message : "Could not summarize.");
-    } finally {
-      setSummarizeBusy(false);
-    }
-  }
-
   function isEmptyStreamingAssistant(index: number) {
     if (!isSessionStreaming || messages[index]?.role !== "assistant" || messages[index]?.content) {
       return false;
@@ -6671,7 +6532,7 @@ export default function ChatPanel({
 
   return (
     <div
-      className={`alpha-router-app${isProjectChat ? " alpha-router-app--project" : ""}${hideChatSidebar ? " alpha-router-app--hide-chat-sidebar" : ""}${desktopCallSurface ? " alpha-router-app--desktop-call desktop-call-page" : ""}`}
+      className={`alpha-router-app${isProjectChat ? " alpha-router-app--project" : ""}${hideChatSidebar ? " alpha-router-app--hide-chat-sidebar" : ""}`}
       data-persian-font={persianFont || undefined}
     >
       <ChatModelPickerModal
@@ -6706,8 +6567,8 @@ export default function ChatPanel({
             type="button"
             className="alpha-router-icon-btn alpha-router-menu-btn"
             onClick={() => shellMenu?.openAdminMenu()}
-            // Hover opens it on a wide web layout; not on phone or the Windows app.
-            onMouseEnter={phone || desktopShell ? undefined : () => shellMenu?.openAdminMenu()}
+            // Hover opens it on a wide web layout; not on a phone.
+            onMouseEnter={phone ? undefined : () => shellMenu?.openAdminMenu()}
             aria-label="Open navigation"
             title="Menus"
           >
@@ -7072,28 +6933,6 @@ export default function ChatPanel({
 
         <div className="alpha-router-messages" ref={messagesScrollRef}>
           <div className="alpha-router-messages__inner" ref={messagesInnerRef}>
-          {desktopCallSurface ? (
-            <div className="desktop-call-surface">
-              {!callLines.length && !desktopCall.active ? (
-                <div className="desktop-call-surface__hero">
-                  <h2>Voice call</h2>
-                  <p className="muted-text">
-                    Speak naturally — the assistant listens, thinks, and answers out loud in your language.
-                  </p>
-                </div>
-              ) : null}
-              <div className="desktop-call-transcript" aria-live="polite">
-                {callLines.map((line, idx) => (
-                  <div key={`call-${idx}`} className={`desktop-call-line desktop-call-line--${line.role}`}>
-                    {line.text}
-                  </div>
-                ))}
-                {desktopCall.status === "Thinking" ? (
-                  <div className="desktop-call-line desktop-call-line--thinking">Thinking…</div>
-                ) : null}
-              </div>
-            </div>
-          ) : (
           <>
           {messagesLoadingOlder ? (
             <div className="alpha-router-banner alpha-router-banner-warn">Loading older messages…</div>
@@ -7623,49 +7462,11 @@ export default function ChatPanel({
           ))}
           <div ref={endRef} />
           </>
-          )}
           </div>
         </div>
 
         <footer className="alpha-router-footer">
-          {desktopCallSurface ? (
-            desktopCall.active ? (
-              <DesktopCallBar
-                status={desktopCall.status}
-                elapsedLabel={desktopCall.elapsedLabel}
-                mutedMic={desktopCall.mutedMic}
-                mutedSpeaker={desktopCall.mutedSpeaker}
-                onToggleMic={desktopCall.toggleMuteMic}
-                onToggleSpeaker={desktopCall.toggleMuteSpeaker}
-                onEnd={desktopCall.endCall}
-                onSummarize={summarizeCall}
-                summarizeBusy={summarizeBusy}
-                canSummarize={callLines.length > 0}
-              />
-            ) : (
-              <div className="desktop-call-footer">
-                {callLines.length > 0 ? (
-                  <button
-                    type="button"
-                    className="desktop-call-summarize-btn"
-                    onClick={() => void summarizeCall()}
-                    disabled={summarizeBusy}
-                  >
-                    {summarizeBusy ? "Summarizing…" : "Summarize to chat"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="desktop-call-start"
-                  onClick={() => void desktopCall.startCall()}
-                  disabled={!model || readOnly}
-                >
-                  <IconPhone />
-                  Start call
-                </button>
-              </div>
-            )
-          ) : readOnly ? (
+          {readOnly ? (
             <div className="alpha-router-composer alpha-router-composer--readonly card">
               <p className="muted-text" style={{ margin: 0 }}>
                 Read-only mode — browse your chat history above. Sending messages and using models is disabled.

@@ -5,7 +5,6 @@ const CHANNEL_LABELS: Record<string, string> = {
   chat: "Chat",
   attachments: "Attachments",
   context: "Context",
-  extension: "Extension",
   gateway: "Gateway",
   web_search: "Web search",
   web_fetch: "Web fetch",

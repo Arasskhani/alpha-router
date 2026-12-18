@@ -3,7 +3,7 @@
 The first half prepares turns with ``build_turn_context`` and checks where
 the mail tools are offered: only in the person's own web chat, with a model
 that calls functions and a connected mailbox - never in a project or shared
-chat, through the Gateway, in an agent turn or in the browser extension. The
+chat, through the Gateway or in an agent turn. The
 second half runs ``/api/chat/completions`` with the provider faked at
 ``acompletion`` and Exchange faked by ``FakeExchange``: the model calls a mail
 tool, then answers.
@@ -25,10 +25,9 @@ from app.models.project import Project
 from app.models.user import User
 from app.services import chat_completion_persistence, chat_turn_context
 from app.services import exchange_mail_tools as tools
-from app.services.chat_markers import BROWSER_TOOLS_BODY_KEY, MAIL_CONTEXT_META_KEY, PAGE_CONTEXT_BODY_KEY
+from app.services.chat_markers import MAIL_CONTEXT_META_KEY
 from app.services.chat_turn_context import build_turn_context
 from app.services.exchange_ews_types import Address
-from app.services.guardrail_turn import VIA_EXTENSION_BODY_KEY
 from app.services.memory_extraction_service import build_extraction_window
 from app.services.project_memory_extraction_service import build_project_extraction_window
 from app.services.user_chat_storage_service import create_chat_session, replace_session_messages
@@ -43,7 +42,7 @@ from tests.test_exchange_mail_tools import (
     fake_exchange,
     turn_on,
 )
-from tests.test_extension_browser_tools import Provider, _call, _finish, _frames, _give_budget, _sign_in, _text
+from tests.chat_stream_test_helpers import Provider, _call, _finish, _frames, _give_budget, _sign_in, _text
 
 MAIL_TOOLS = [
     "mail_list_mailboxes",
@@ -188,13 +187,6 @@ class TestWhereMailIsOffered:
     async def test_not_through_the_gateway_or_an_api_key(self, db_session, mail):
         assert (await _prepare(db_session, mail, ASK, source="gateway")).web_tools is None
         assert (await _prepare(db_session, mail, ASK, key=5)).web_tools is None
-
-    async def test_not_in_the_browser_extension(self, db_session, mail):
-        assert (await _prepare(db_session, mail, {**ASK, VIA_EXTENSION_BODY_KEY: True})).web_tools is None
-        assert (await _prepare(db_session, mail, {**ASK, PAGE_CONTEXT_BODY_KEY: ["news.example"]})).web_tools is None
-        browser = [{"type": "function", "function": {"name": "click", "parameters": {"type": "object"}}}]
-        ctx = await _prepare(db_session, mail, {**ASK, BROWSER_TOOLS_BODY_KEY: browser})
-        assert _offered(ctx) == ["click"] and ctx.web_tools is None
 
     async def test_not_in_an_agent_turn(self, db_session, mail, monkeypatch):
         monkeypatch.setattr(chat_turn_context, "mark_agent_run_started", AsyncMock())

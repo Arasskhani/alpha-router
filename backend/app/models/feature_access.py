@@ -1,5 +1,5 @@
-"""Who may use the web Chat, Projects, creating projects, personal API keys and the
-browser extension: the Feature Access rules.
+"""Who may use the web Chat, Projects, creating projects and personal API keys:
+the Feature Access rules.
 
 All of them are open to everyone by default. An administrator turns one
 off for a user, a group or a department with a ``deny`` rule, and can give
@@ -36,16 +36,11 @@ FEATURE_PROJECTS = "projects"
 FEATURE_API_KEYS = "api_keys"
 #: Creating a project. Closed with Projects, and with Chat unless the person has their own Allow.
 FEATURE_PROJECT_CREATE = "project_create"
-#: The browser extension: downloading it, connecting a browser, and every call a connected browser makes.
-FEATURE_EXTENSION = "extension"
-FEATURE_DESKTOP = "desktop"
 FEATURES: tuple[str, ...] = (
     FEATURE_CHAT,
     FEATURE_PROJECTS,
     FEATURE_PROJECT_CREATE,
     FEATURE_API_KEYS,
-    FEATURE_EXTENSION,
-    FEATURE_DESKTOP,
 )
 
 
@@ -55,7 +50,7 @@ class FeatureAccessRule(Base):
     __tablename__ = "feature_access_rules"
     __table_args__ = (
         CheckConstraint(
-            "feature IN ('chat', 'projects', 'api_keys', 'project_create', 'extension', 'desktop')",
+            "feature IN ('chat', 'projects', 'api_keys', 'project_create')",
             name="chk_feature_access_feature",
         ),
         CheckConstraint("effect IN ('allow', 'deny')", name="chk_feature_access_effect"),

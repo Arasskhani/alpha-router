@@ -79,6 +79,10 @@ def is_code_interpreter_candidate(model: AIModel) -> bool:
     # they are not chat models, and a compatibility row needs a connection.
     if model.connection_id is None:
         return False
+    # Batch-only variants cannot answer an interactive turn; probing them only
+    # ever ends in model_unavailable.
+    if (model.external_id or "").strip().lower().endswith(":batch"):
+        return False
     kinds = model_kinds(
         external_id=model.external_id,
         is_image_model=bool(model.is_image_model),
@@ -176,6 +180,10 @@ async def get_or_create_compatibility(
     model_id: int | None = None,
     tool: str = CODE_INTERPRETER_TOOL,
 ) -> ModelToolCompatibility:
+    # Look up with the same (column-length) values that are stored, so a long id
+    # finds the row it was saved as instead of trying to insert it again.
+    external_model_id = external_model_id[:512]
+    tool = tool[:64]
     existing = await get_compatibility(
         db,
         connection_id=connection_id,
@@ -190,8 +198,8 @@ async def get_or_create_compatibility(
     row = ModelToolCompatibility(
         connection_id=connection_id,
         model_id=model_id,
-        external_model_id=external_model_id[:512],
-        tool=tool[:64],
+        external_model_id=external_model_id,
+        tool=tool,
         status=STATUS_UNKNOWN,
         score=0.5,
         probe_version=PROBE_VERSION,
@@ -203,15 +211,20 @@ async def get_or_create_compatibility(
             await db.flush()
         return row
     except IntegrityError:
-        return (
-            await db.execute(
-                select(ModelToolCompatibility).where(
-                    ModelToolCompatibility.connection_id == connection_id,
-                    ModelToolCompatibility.external_model_id == external_model_id,
-                    ModelToolCompatibility.tool == tool,
-                )
-            )
-        ).scalar_one()
+        # A concurrent writer may have created the same row first. Any other
+        # integrity error (a NOT NULL or foreign key one) leaves no row behind:
+        # raise that one instead of hiding it behind NoResultFound.
+        raced = await get_compatibility(
+            db,
+            connection_id=connection_id,
+            external_model_id=external_model_id,
+            tool=tool,
+        )
+        if raced is None:
+            raise
+        if model_id is not None and raced.model_id != model_id:
+            raced.model_id = model_id
+        return raced
 
 
 async def ensure_model_compatibility_rows(

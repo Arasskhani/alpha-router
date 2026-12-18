@@ -310,6 +310,38 @@ def test_connectionless_tool_entries_are_not_candidates():
         assert not is_code_interpreter_candidate(tool_entry)
 
 
+def test_batch_only_variants_are_not_candidates():
+    batch_model = AIModel(
+        connection_id=1,
+        external_id="anthropic/claude-opus-5.5:batch",
+        provider_type="openrouter",
+        is_enabled=True,
+        admin_disabled=False,
+    )
+    assert not is_code_interpreter_candidate(batch_model)
+
+
+async def _run_integrity_error_without_row_is_raised() -> None:
+    """A NOT NULL failure must surface as itself, not as NoResultFound."""
+    from sqlalchemy.exc import IntegrityError
+
+    factory, engine = await _session_factory()
+    try:
+        async with factory() as db:
+            with pytest.raises(IntegrityError):
+                await get_or_create_compatibility(
+                    db,
+                    connection_id=None,  # type: ignore[arg-type]
+                    external_model_id="direct_http/fetch:default",
+                )
+    finally:
+        await engine.dispose()
+
+
+async def test_integrity_error_without_row_is_raised():
+    await _run_integrity_error_without_row_is_raised()
+
+
 async def _run_hard_failure_quarantine() -> None:
     factory, engine = await _session_factory()
     try:

@@ -384,6 +384,9 @@ async def claim_due_probe_model_ids(
             ),
             AIModel.is_enabled.is_(True),
             AIModel.admin_disabled.is_(False),
+            # Batch-only variants are not Code Interpreter candidates; rows left
+            # from before that rule must not keep paying for probes.
+            ~AIModel.external_id.ilike("%:batch"),
             Connection.is_active.is_(True),
         )
         .order_by(

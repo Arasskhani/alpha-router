@@ -734,6 +734,10 @@ async def put_model_code_interpreter_compatibility(
     model = await db.get(AIModel, model_id)
     if not model:
         raise HTTPException(404)
+    if model.connection_id is None:
+        # Built-in tool entries (web fetch, web search) have no connection and
+        # never run Code Interpreter, so there is nothing to pin.
+        raise HTTPException(400, detail="This model has no provider connection, so Code Interpreter does not apply to it.")
     row = await get_or_create_compatibility(
         db,
         connection_id=model.connection_id,

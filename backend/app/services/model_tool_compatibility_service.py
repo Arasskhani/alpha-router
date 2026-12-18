@@ -75,6 +75,10 @@ def is_code_interpreter_candidate(model: AIModel) -> bool:
     """
     if not model.is_enabled or model.admin_disabled:
         return False
+    # Built-in tool entries (web fetch, web search) have no provider connection:
+    # they are not chat models, and a compatibility row needs a connection.
+    if model.connection_id is None:
+        return False
     kinds = model_kinds(
         external_id=model.external_id,
         is_image_model=bool(model.is_image_model),

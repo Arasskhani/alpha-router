@@ -293,6 +293,23 @@ def test_non_text_models_are_not_candidates():
     assert payload["selectable"] is False
 
 
+def test_connectionless_tool_entries_are_not_candidates():
+    # Built-in web tools are stored as models without a connection; startup
+    # used to try to give them a compatibility row and failed on NOT NULL.
+    for external_id, provider_type in (
+        ("direct_http/fetch:default", "direct_http"),
+        ("duckduckgo/search:default", "duckduckgo"),
+    ):
+        tool_entry = AIModel(
+            connection_id=None,
+            external_id=external_id,
+            provider_type=provider_type,
+            is_enabled=True,
+            admin_disabled=False,
+        )
+        assert not is_code_interpreter_candidate(tool_entry)
+
+
 async def _run_hard_failure_quarantine() -> None:
     factory, engine = await _session_factory()
     try:

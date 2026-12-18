@@ -95,3 +95,5 @@ Claude outputs/
 # a private key cannot be un-published once it is pushed.
 .tmp-edge-test/
 ALPHAROUTER_PROJECT_MAP.md
+before-fix.dump
+schema_now.sql
